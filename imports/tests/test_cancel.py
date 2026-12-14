@@ -59,3 +59,8 @@ def test_cancel_queued_job_before_it_runs(monkeypatch):
     job.refresh_from_db()
     assert job.status == "cancelled"
     assert job.rows.count() == 0
+    progress = client.get(f"/api/workspaces/{workspace.id}/import-jobs/{job.id}/progress/")
+    assert progress.status_code == 200
+    assert progress.data["status"] == "cancelled"
+    assert progress.data["cancellable"] is False
+    assert progress.data["percent"] == 100
