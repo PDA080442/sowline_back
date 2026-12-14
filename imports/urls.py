@@ -2,6 +2,7 @@
 from django.urls import path
 
 from imports.views import (
+    EditLockView,
     ImportHistoryView,
     ImportJobCancelView,
     PublishWindowListCreateView,
@@ -19,6 +20,11 @@ from imports.views import (
 )
 
 urlpatterns = [
+    path(
+        "workspaces/<uuid:workspace_id>/locks/",
+        EditLockView.as_view(),
+        name="edit-lock",
+    ),
     path(
         "workspaces/<uuid:workspace_id>/import-history/",
         ImportHistoryView.as_view(),
