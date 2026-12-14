@@ -23,6 +23,7 @@ from imports.models import (
 from imports.services.access import require_editor, require_member
 from imports.services.dry_run import get_job
 from imports.services.duplicates import _matches_for_item
+from imports.services.locks import hold_lock
 from imports.services.windows import assert_publish_allowed, rate_budget
 from sources.services.snapshots import get_active_snapshot
 from jira.services.crypto import decrypt_secret
@@ -97,6 +98,12 @@ def start_publish(
     dry_run = get_job(workspace_id=workspace_id, job_id=dry_run_job_id, user=user)
     require_editor(user=user, workspace=dry_run.workspace, action="start_publish")
     assert_publish_allowed(workspace=dry_run.workspace, connection=dry_run.template.jira_connection)
+    hold_lock(
+        workspace=dry_run.workspace,
+        target_type="import_job",
+        target_id=dry_run.id,
+        user=user,
+    )
     if dry_run.kind != ImportJobKind.DRY_RUN or dry_run.status != ImportJobStatus.SUCCEEDED:
         raise ApiError(
             detail="Publish requires a succeeded dry-run job.",

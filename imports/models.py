@@ -342,3 +342,31 @@ class PublishWindow(models.Model):
 
     def __str__(self) -> str:
         return f"window {self.workspace_id}"
+
+
+class EditLock(models.Model):
+    """Short lease so two editors cannot change the same template or job."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey("tenants.Workspace", on_delete=models.CASCADE, related_name="edit_locks")
+    target_type = models.CharField(max_length=32)
+    target_id = models.UUIDField()
+    locked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="edit_locks",
+    )
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["target_type", "target_id"],
+                name="unique_edit_lock_target",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.target_type}:{self.target_id}"

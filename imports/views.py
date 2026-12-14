@@ -38,6 +38,54 @@ from imports.services import dry_run as dry_run_service
 from imports.services import publish as publish_service
 
 
+class EditLockView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, workspace_id):
+        from imports.services.locks import acquire_for_api
+
+        target_type = request.data.get("target_type")
+        target_id = request.data.get("target_id")
+        if target_type not in {"template", "import_job"} or not target_id:
+            from core.exceptions import ApiError
+
+            raise ApiError(
+                detail="target_type and target_id are required.",
+                code="VALIDATION_ERROR",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        lock = acquire_for_api(
+            workspace_id=workspace_id,
+            user=request.user,
+            target_type=target_type,
+            target_id=target_id,
+            ttl_seconds=int(request.data.get("ttl_seconds") or 300),
+        )
+        return Response(
+            {
+                "id": str(lock.id),
+                "target_type": lock.target_type,
+                "target_id": str(lock.target_id),
+                "locked_by_id": str(lock.locked_by_id),
+                "expires_at": lock.expires_at,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+    def delete(self, request, workspace_id):
+        from imports.services.access import require_member
+        from imports.services.locks import release_lock
+
+        workspace = require_member(workspace_id=workspace_id, user=request.user)
+        release_lock(
+            workspace=workspace,
+            target_type=request.data.get("target_type") or "",
+            target_id=request.data.get("target_id"),
+            user=request.user,
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class ImportHistoryView(APIView):
     permission_classes = [IsAuthenticated]
 

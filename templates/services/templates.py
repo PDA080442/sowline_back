@@ -213,6 +213,9 @@ def update_template(
     source_fields_set: bool = False,
 ) -> ImportTemplate:
     require_editor(user=user, workspace=template.workspace, action="update_template")
+    from imports.services.locks import hold_lock
+
+    hold_lock(workspace=template.workspace, target_type="template", target_id=template.id, user=user)
     if not template.is_active:
         raise ApiError(
             detail="Deactivated templates cannot be edited.",
