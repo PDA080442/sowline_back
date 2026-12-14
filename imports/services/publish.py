@@ -498,6 +498,17 @@ def execute_publish(job_id: str) -> None:
     job.save(update_fields=["status", "stage", "finished_at", "summary", "updated_at"])
     _apply_links(job, connection, token)
     logger.info("publish_finished", job_id=str(job.id), status=final, **job.summary)
+    if job.triggered_by_id:
+        from notifications.services import notify
+
+        notify(
+            user=job.triggered_by,
+            workspace=job.workspace,
+            kind="import_job.finished",
+            title=f"Publish {final}",
+            body=f"Publish job finished with status {final}.",
+            payload={"job_id": str(job.id), "status": final, "summary": job.summary},
+        )
 
 
 def _apply_links(job: ImportJob, connection, token: str) -> None:
