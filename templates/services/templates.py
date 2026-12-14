@@ -278,7 +278,9 @@ def get_version(*, template: ImportTemplate, version_id, user: User) -> Template
 
 
 def _open_draft(template: ImportTemplate) -> TemplateVersion | None:
-    return template.versions.filter(status=TemplateVersionStatus.DRAFT).first()
+    return template.versions.filter(
+        status__in=[TemplateVersionStatus.DRAFT, TemplateVersionStatus.IN_REVIEW],
+    ).first()
 
 
 def _clone_rules(*, source: TemplateVersion, target: TemplateVersion) -> None:
@@ -415,6 +417,14 @@ def publish_version(*, version: TemplateVersion, user: User) -> TemplateVersion:
             code="VERSION_NOT_EDITABLE",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+    from tenants.services.membership import user_has_admin_role
+
+    if not user_has_admin_role(user=user, workspace=template.workspace):
+        raise ApiError(
+            detail="Editors submit a draft for review. An admin approves it.",
+            code="PUBLISH_REQUIRES_REVIEW",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
     from templates.services.validation import validate_template_version
 
     report = validate_template_version(version=version)
@@ -425,10 +435,22 @@ def publish_version(*, version: TemplateVersion, user: User) -> TemplateVersion:
             field_errors={"rules": [item["message"] for item in report["issues"] if item["severity"] == "error"]},
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+    from templates.services.review import capture_snapshots
+
+    capture_snapshots(version)
     version.status = TemplateVersionStatus.PUBLISHED
     version.published_at = timezone.now()
     version.published_by = user
-    version.save(update_fields=["status", "published_at", "published_by", "updated_at"])
+    version.save(
+        update_fields=[
+            "status",
+            "published_at",
+            "published_by",
+            "rules_snapshot",
+            "settings_snapshot",
+            "updated_at",
+        ],
+    )
     template.published_version = version
     template.save(update_fields=["published_version", "updated_at"])
     _audit(

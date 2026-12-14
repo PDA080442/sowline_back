@@ -11,10 +11,15 @@ from templates.views import (
     ImportTemplateDeactivateView,
     ImportTemplateDetailView,
     ImportTemplateListCreateView,
+    TemplateVersionArchiveView,
+    TemplateVersionCommentListCreateView,
+    TemplateVersionCompareView,
     TemplateVersionDetailView,
     TemplateVersionListCreateView,
     TemplateVersionPublishView,
+    TemplateVersionReviewView,
     TemplateVersionRulesView,
+    TemplateVersionSubmitReviewView,
     TemplateVersionValidateView,
 )
 
@@ -65,6 +70,11 @@ urlpatterns = [
         name="import-template-copy",
     ),
     path(
+        "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/versions/compare/",
+        TemplateVersionCompareView.as_view(),
+        name="import-template-version-compare",
+    ),
+    path(
         "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/versions/",
         TemplateVersionListCreateView.as_view(),
         name="import-template-version-list-create",
@@ -73,6 +83,26 @@ urlpatterns = [
         "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/versions/<uuid:version_id>/",
         TemplateVersionDetailView.as_view(),
         name="import-template-version-detail",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/versions/<uuid:version_id>/submit-review/",
+        TemplateVersionSubmitReviewView.as_view(),
+        name="import-template-version-submit-review",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/versions/<uuid:version_id>/review/",
+        TemplateVersionReviewView.as_view(),
+        name="import-template-version-review",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/versions/<uuid:version_id>/archive/",
+        TemplateVersionArchiveView.as_view(),
+        name="import-template-version-archive",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/versions/<uuid:version_id>/comments/",
+        TemplateVersionCommentListCreateView.as_view(),
+        name="import-template-version-comments",
     ),
     path(
         "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/versions/<uuid:version_id>/publish/",
