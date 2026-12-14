@@ -262,6 +262,32 @@ class TemplateValidationSerializer(serializers.Serializer):
     issues = ValidationIssueSerializer(many=True)
 
 
+class FieldHintSerializer(serializers.Serializer):
+    key = serializers.CharField()
+    name = serializers.CharField()
+    jira_id = serializers.CharField()
+    is_custom = serializers.BooleanField()
+    template_field_type = serializers.CharField()
+    is_required = serializers.BooleanField()
+
+
+class IssueTypeFieldHintsSerializer(serializers.Serializer):
+    jira_id = serializers.CharField()
+    name = serializers.CharField()
+    hierarchy_level = serializers.IntegerField(allow_null=True)
+    is_subtask = serializers.BooleanField()
+    required_fields = FieldHintSerializer(many=True)
+    optional_fields = FieldHintSerializer(many=True)
+    notes = serializers.ListField(child=serializers.CharField())
+
+
+class ConnectionFieldHintsSerializer(serializers.Serializer):
+    connection_id = serializers.UUIDField()
+    project_key = serializers.CharField()
+    metadata_status = serializers.CharField()
+    issue_types = IssueTypeFieldHintsSerializer(many=True)
+
+
 class ImportTemplateCopySerializer(serializers.Serializer):
     name = serializers.CharField(min_length=MIN_TEMPLATE_NAME_LENGTH, max_length=MAX_TEMPLATE_NAME_LENGTH)
     description = serializers.CharField(

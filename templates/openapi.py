@@ -9,6 +9,7 @@ from core.openapi import (
     TRACE_ID_HEADER,
 )
 from templates.serializers import (
+    ConnectionFieldHintsSerializer,
     ImportTemplateCopySerializer,
     ImportTemplateCreateSerializer,
     ImportTemplateSerializer,
@@ -35,6 +36,13 @@ TEMPLATE_ID_PATH = OpenApiParameter(
     type=str,
     location=OpenApiParameter.PATH,
     description="Import template UUID within the workspace.",
+)
+
+CONNECTION_ID_PATH = OpenApiParameter(
+    name="connection_id",
+    type=str,
+    location=OpenApiParameter.PATH,
+    description="Jira connection UUID within the workspace.",
 )
 
 VERSION_ID_PATH = OpenApiParameter(
@@ -280,6 +288,23 @@ version_update_schema = extend_schema(
         200: OpenApiResponse(response=TemplateVersionSerializer),
         400: API_ERROR_400,
         **_AUTH_ERRORS,
+    },
+)
+
+field_hints_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="jira_connection_field_hints",
+    summary="Required and optional fields per issue type",
+    description=(
+        "Returns Jira issue types for the connection with required and optional fields "
+        "from the cached metadata. Sub-tasks include a note that a parent rule is required. "
+        "Empty issue_types means metadata has not been synced yet."
+    ),
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, CONNECTION_ID_PATH],
+    responses={
+        200: OpenApiResponse(response=ConnectionFieldHintsSerializer),
+        401: API_ERROR_401,
+        404: API_ERROR_404,
     },
 )
 

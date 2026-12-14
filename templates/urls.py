@@ -2,6 +2,7 @@
 from django.urls import path
 
 from templates.views import (
+    ConnectionFieldHintsView,
     ImportTemplateCopyView,
     ImportTemplateDeactivateView,
     ImportTemplateDetailView,
@@ -14,6 +15,11 @@ from templates.views import (
 )
 
 urlpatterns = [
+    path(
+        "workspaces/<uuid:workspace_id>/jira-connections/<uuid:connection_id>/field-hints/",
+        ConnectionFieldHintsView.as_view(),
+        name="jira-connection-field-hints",
+    ),
     path(
         "workspaces/<uuid:workspace_id>/import-templates/",
         ImportTemplateListCreateView.as_view(),
