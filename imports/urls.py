@@ -3,6 +3,7 @@ from django.urls import path
 
 from imports.views import (
     ImportJobDetailView,
+    ImportJobDiffView,
     ImportJobErrorsView,
     ImportJobListCreateView,
     ImportJobPlanView,
@@ -30,6 +31,11 @@ urlpatterns = [
         "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/plan/",
         ImportJobPlanView.as_view(),
         name="import-job-plan",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/diff/",
+        ImportJobDiffView.as_view(),
+        name="import-job-diff",
     ),
     path(
         "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/publish/",

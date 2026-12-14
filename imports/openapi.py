@@ -84,6 +84,19 @@ import_job_plan_schema = extend_schema(
     responses={200: OpenApiResponse(response=PublishPlanItemSerializer(many=True)), 401: API_ERROR_401, 404: API_ERROR_404},
 )
 
+import_job_diff_schema = extend_schema(
+    tags=[IMPORTS_TAG],
+    operation_id="import_job_diff",
+    summary="Diff and cost estimate before publish",
+    description=(
+        "Classifies each plan item as create, update or skip by looking up the import fingerprint. "
+        "estimated_requests counts creates, updates and follow-up link calls. "
+        "estimated_seconds assumes 0.35s per Jira request."
+    ),
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, JOB_ID_PATH],
+    responses={200: OpenApiResponse(description="Publish diff."), 401: API_ERROR_401, 404: API_ERROR_404},
+)
+
 import_job_publish_schema = extend_schema(
     tags=[IMPORTS_TAG],
     operation_id="import_job_publish",
