@@ -151,4 +151,6 @@ class PublishPlanItemSerializer(serializers.Serializer):
             "idempotency_key": instance.idempotency_key,
             "attempt_count": instance.attempt_count,
             "last_error": instance.last_error,
+            "link_status": instance.link_status,
+            "link_error": instance.link_error,
         }
