@@ -51,3 +51,29 @@ def test_health_ready_returns_200_when_ready(api_client):
 
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+
+
+@pytest.mark.django_db
+def test_live_alias_skips_dependency_checks(api_client):
+    with patch("core.views.run_readiness_checks") as checks:
+        response = api_client.get("/health/live/")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+    checks.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_ready_alias_runs_dependency_checks(api_client):
+    checks = {
+        "database": {"status": "ok", "detail": "ok"},
+        "redis": {"status": "ok", "detail": "ok"},
+        "celery_broker": {"status": "ok", "detail": "ok"},
+        "celery_workers": {"status": "ok", "detail": "ok"},
+    }
+    with patch("core.views.run_readiness_checks", return_value=checks) as mocked:
+        response = api_client.get("/health/ready/")
+
+    assert response.status_code == 200
+    assert response.json()["checks"]["celery_workers"]["status"] == "ok"
+    mocked.assert_called_once()
