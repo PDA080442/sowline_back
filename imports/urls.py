@@ -2,6 +2,9 @@
 from django.urls import path
 
 from imports.views import (
+    DiscussionCommentListCreateView,
+    EditLockView,
+    ImportHistoryView,
     ImportJobCancelView,
     PublishWindowListCreateView,
     ImportJobDetailView,
@@ -18,6 +21,21 @@ from imports.views import (
 )
 
 urlpatterns = [
+    path(
+        "workspaces/<uuid:workspace_id>/comments/",
+        DiscussionCommentListCreateView.as_view(),
+        name="discussion-comment-list-create",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/locks/",
+        EditLockView.as_view(),
+        name="edit-lock",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-history/",
+        ImportHistoryView.as_view(),
+        name="import-history",
+    ),
     path(
         "workspaces/<uuid:workspace_id>/publish-windows/",
         PublishWindowListCreateView.as_view(),
