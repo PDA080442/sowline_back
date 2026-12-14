@@ -14,6 +14,7 @@ from templates.serializers import (
     ReviewCommentSerializer,
     ReviewCommentWriteSerializer,
     ReviewDecisionSerializer,
+    FieldCoverageSerializer,
     PreviewRowRequestSerializer,
     PreviewRowResponseSerializer,
     VersionCompareSerializer,
@@ -298,6 +299,19 @@ version_update_schema = extend_schema(
         400: API_ERROR_400,
         **_AUTH_ERRORS,
     },
+)
+
+version_coverage_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="import_template_version_coverage",
+    summary="Field coverage report",
+    description=(
+        "Shows which required Jira fields are mapped, which snapshot rows match each rule, "
+        "and high-risk spots: unmapped required fields, values that are always empty, "
+        "rules that never match, and constant/default fallbacks."
+    ),
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH, VERSION_ID_PATH],
+    responses={200: OpenApiResponse(response=FieldCoverageSerializer), 401: API_ERROR_401, 404: API_ERROR_404},
 )
 
 version_preview_schema = extend_schema(
