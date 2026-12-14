@@ -25,6 +25,39 @@ def fetch_my_permissions(*, base_url: str, email: str, api_token: str, project_k
     }
 
 
+def search_possible_duplicates(
+    *,
+    base_url: str,
+    email: str,
+    api_token: str,
+    project_key: str,
+    issue_type_id: str,
+    summary: str,
+) -> list[dict]:
+    """Issues with the same summary and issue type that are not fingerprint matches."""
+    url = f"{base_url.rstrip('/')}/rest/api/3/search/jql"
+    safe_summary = summary.replace('"', '\\"')
+    jql = (
+        f'project = "{project_key}" AND issuetype = {issue_type_id} '
+        f'AND summary ~ "\\"{safe_summary}\\""'
+    )
+    with httpx.Client(timeout=15.0) as client:
+        response = client.post(
+            url,
+            auth=(email, api_token),
+            json={"jql": jql, "maxResults": 5, "fields": ["summary", "issuetype"]},
+        )
+    if response.status_code == 429:
+        raise JiraClientError("Jira rate limit exceeded.", 429)
+    _handle_response(response)
+    found = []
+    for issue in response.json().get("issues") or []:
+        key = str(issue.get("key") or "")
+        if key:
+            found.append({"key": key, "summary": summary})
+    return found
+
+
 def search_by_fingerprint(
     *,
     base_url: str,

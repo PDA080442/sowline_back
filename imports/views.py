@@ -154,6 +154,16 @@ class ImportJobErrorsView(APIView):
 
 
 @extend_schema_view(get=import_job_diff_schema)
+class ImportJobDuplicatesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id, pk):
+        from imports.services.duplicates import duplicate_report
+
+        report = duplicate_report(workspace_id=workspace_id, job_id=pk, user=request.user)
+        return Response(report)
+
+
 class ImportJobDiffView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -206,6 +216,7 @@ class ImportJobPublishView(APIView):
             dry_run_job_id=pk,
             strategy=body.validated_data.get("strategy") or "upsert",
             sandbox_project_key=body.validated_data.get("sandbox_project_key") or "",
+            block_duplicates=body.validated_data.get("block_duplicates", False),
         )
         return Response(ImportJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
 

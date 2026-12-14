@@ -91,6 +91,7 @@ class PublishRequestSerializer(serializers.Serializer):
         default="upsert",
     )
     sandbox_project_key = serializers.CharField(required=False, allow_blank=True, default="")
+    block_duplicates = serializers.BooleanField(required=False, default=False)
 
 
 class ImportJobCreateSerializer(serializers.Serializer):
@@ -255,4 +256,5 @@ class PublishPlanItemSerializer(serializers.Serializer):
             "last_error": instance.last_error,
             "link_status": instance.link_status,
             "link_error": instance.link_error,
+            "duplicate_keys": instance.duplicate_keys or [],
         }

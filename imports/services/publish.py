@@ -22,6 +22,7 @@ from imports.models import (
 )
 from imports.services.access import require_editor, require_member
 from imports.services.dry_run import get_job
+from imports.services.duplicates import _matches_for_item
 from imports.services.windows import assert_publish_allowed, rate_budget
 from sources.services.snapshots import get_active_snapshot
 from jira.services.crypto import decrypt_secret
@@ -91,6 +92,7 @@ def start_publish(
     dry_run_job_id,
     strategy: str = "upsert",
     sandbox_project_key: str = "",
+    block_duplicates: bool = False,
 ) -> ImportJob:
     dry_run = get_job(workspace_id=workspace_id, job_id=dry_run_job_id, user=user)
     require_editor(user=user, workspace=dry_run.workspace, action="start_publish")
@@ -115,6 +117,7 @@ def start_publish(
         source_job=dry_run,
         strategy=strategy,
         sandbox_project_key=(sandbox_project_key or "").strip().upper(),
+        block_duplicates=block_duplicates,
         summary={"blocked_rows": blocking, "strategy": strategy},
     )
     _copy_plan(dry_run, job)
@@ -326,6 +329,23 @@ def execute_publish(job_id: str) -> None:
                 issue_type_id=item.issue_type_id,
                 fields=item.fields or {},
             )
+            duplicates = _matches_for_item(
+                connection=connection,
+                token=token,
+                project_key=project_key,
+                item=item,
+            )
+            if duplicates:
+                item.duplicate_keys = [match["key"] for match in duplicates]
+                item.save(update_fields=["duplicate_keys"])
+                if job.block_duplicates:
+                    item.status = PlanItemStatus.SKIPPED
+                    item.last_error = "Possible duplicate: " + ", ".join(item.duplicate_keys)
+                    item.save(update_fields=["status", "last_error", "duplicate_keys"])
+                    skipped += 1
+                    job.progress_current = index
+                    job.save(update_fields=["progress_current", "updated_at"])
+                    continue
             label = f"sowline-{item.idempotency_key[:16]}"
             labels = payload["fields"].get("labels")
             if isinstance(labels, list):
