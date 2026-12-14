@@ -17,9 +17,11 @@ from imports.openapi import (
     import_job_rows_schema,
 )
 from imports.schedules import create_schedule, list_schedules
+from imports.models import PublishWindow
 from imports.serializers import (
     ImportJobCreateSerializer,
     ImportJobProgressSerializer,
+    PublishWindowSerializer,
     ImportScheduleCreateSerializer,
     ImportScheduleSerializer,
     PublishDiffSerializer,
@@ -30,9 +32,38 @@ from imports.serializers import (
     ImportValidationErrorSerializer,
     PublishPlanItemSerializer,
 )
+from imports.services.access import require_editor, require_member
 from imports.services import diff as diff_service
 from imports.services import dry_run as dry_run_service
 from imports.services import publish as publish_service
+
+
+class PublishWindowListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id):
+        workspace = require_member(workspace_id=workspace_id, user=request.user)
+        windows = PublishWindow.objects.filter(workspace=workspace)
+        return Response(PublishWindowSerializer(windows, many=True).data)
+
+    def post(self, request, workspace_id):
+        workspace = require_member(workspace_id=workspace_id, user=request.user)
+        require_editor(user=request.user, workspace=workspace, action="create_publish_window")
+        body = PublishWindowSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        window = PublishWindow.objects.create(
+            workspace=workspace,
+            connection_id=data.get("connection_id"),
+            timezone=data.get("timezone") or "UTC",
+            days_of_week=data.get("days_of_week") if data.get("days_of_week") is not None else list(range(7)),
+            start_minute=data.get("start_minute", 0),
+            end_minute=data.get("end_minute", 1440),
+            requests_per_window=data.get("requests_per_window", 20),
+            window_seconds=data.get("window_seconds", 1.0),
+            enabled=data.get("enabled", True),
+        )
+        return Response(PublishWindowSerializer(window).data, status=status.HTTP_201_CREATED)
 
 
 class ImportScheduleListCreateView(APIView):

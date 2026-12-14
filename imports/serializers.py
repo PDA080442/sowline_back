@@ -59,6 +59,31 @@ class RerunRequestSerializer(serializers.Serializer):
     plan_item_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
 
 
+class PublishWindowSerializer(serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    connection_id = serializers.UUIDField(allow_null=True, required=False)
+    timezone = serializers.CharField(required=False, default="UTC")
+    days_of_week = serializers.ListField(child=serializers.IntegerField(min_value=0, max_value=6), required=False)
+    start_minute = serializers.IntegerField(min_value=0, max_value=1440, required=False, default=0)
+    end_minute = serializers.IntegerField(min_value=0, max_value=1440, required=False, default=1440)
+    requests_per_window = serializers.IntegerField(min_value=1, required=False, default=20)
+    window_seconds = serializers.FloatField(min_value=0.1, required=False, default=1.0)
+    enabled = serializers.BooleanField(required=False, default=True)
+
+    def to_representation(self, instance):
+        return {
+            "id": str(instance.id),
+            "connection_id": str(instance.connection_id) if instance.connection_id else None,
+            "timezone": instance.timezone,
+            "days_of_week": instance.days_of_week,
+            "start_minute": instance.start_minute,
+            "end_minute": instance.end_minute,
+            "requests_per_window": instance.requests_per_window,
+            "window_seconds": instance.window_seconds,
+            "enabled": instance.enabled,
+        }
+
+
 class PublishRequestSerializer(serializers.Serializer):
     strategy = serializers.ChoiceField(
         choices=["create", "update", "skip", "upsert", "ignore_conflicts"],

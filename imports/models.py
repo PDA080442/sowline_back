@@ -304,3 +304,39 @@ class ImportSchedule(models.Model):
 
     def __str__(self) -> str:
         return f"{self.trigger} {self.template_id}"
+
+
+class PublishWindow(models.Model):
+    """When publish may run, and how many Jira calls are allowed per window."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(
+        "tenants.Workspace",
+        on_delete=models.CASCADE,
+        related_name="publish_windows",
+    )
+    connection = models.ForeignKey(
+        "jira.JiraConnection",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="publish_windows",
+    )
+    timezone = models.CharField(max_length=64, default="UTC")
+    days_of_week = models.JSONField(default=list, blank=True)
+    start_minute = models.PositiveIntegerField(default=0)
+    end_minute = models.PositiveIntegerField(default=24 * 60)
+    requests_per_window = models.PositiveIntegerField(default=20)
+    window_seconds = models.FloatField(default=1.0)
+    enabled = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["workspace", "enabled"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"window {self.workspace_id}"
