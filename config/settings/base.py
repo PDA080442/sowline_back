@@ -204,6 +204,13 @@ SPECTACULAR_SETTINGS = {
             ),
         },
         {
+            "name": "Import Jobs",
+            "description": (
+                "Dry-run jobs that map a frozen source snapshot through a template version "
+                "into a publish plan. Publish does not call Jira until a later stage."
+            ),
+        },
+        {
             "name": "Import Templates",
             "description": (
                 "Versioned import templates bound to a Jira connection. "

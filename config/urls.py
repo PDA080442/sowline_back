@@ -31,6 +31,7 @@ urlpatterns = [
     path("api/", include("jira.urls")),
     path("api/", include("sources.urls")),
     path("api/", include("templates.urls")),
+    path("api/", include("imports.urls")),
 ]
 
 if settings.DEBUG:
