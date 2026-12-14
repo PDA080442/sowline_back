@@ -27,8 +27,8 @@ health_ready_schema = extend_schema(
     operation_id="health_ready",
     summary="Readiness probe",
     description=(
-        "Checks database, Redis, and Celery broker connectivity. "
-        "Returns **503** when any check fails."
+        "Checks database, Redis, the Celery broker, and that a worker answers. "
+        "Does not run on the liveness probe. Returns 503 when any check fails."
     ),
     auth=[],
     parameters=[TRACE_ID_HEADER],
