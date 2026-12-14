@@ -15,11 +15,13 @@ from templates.openapi import (
     version_detail_schema,
     version_list_schema,
     version_publish_schema,
+    field_hints_schema,
     version_rules_schema,
     version_update_schema,
     version_validate_schema,
 )
 from templates.serializers import (
+    ConnectionFieldHintsSerializer,
     ImportTemplateCopySerializer,
     RulesReplaceSerializer,
     TemplateValidationSerializer,
@@ -32,6 +34,7 @@ from templates.serializers import (
     TemplateVersionUpdateSerializer,
 )
 from templates.services import mapping as mapping_service
+from templates.services.hints import issue_type_field_hints
 from templates.services import templates as template_service
 from templates.services.validation import validate_template_version
 
@@ -220,6 +223,19 @@ class TemplateVersionPublishView(APIView):
         version = template_service.get_version(template=template, version_id=version_id, user=request.user)
         version = template_service.publish_version(version=version, user=request.user)
         return Response(TemplateVersionSerializer(version).data)
+
+
+@extend_schema_view(get=field_hints_schema)
+class ConnectionFieldHintsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id, connection_id):
+        payload = issue_type_field_hints(
+            workspace_id=workspace_id,
+            connection_id=connection_id,
+            user=request.user,
+        )
+        return Response(ConnectionFieldHintsSerializer(payload).data)
 
 
 @extend_schema_view(put=version_rules_schema)
