@@ -53,4 +53,6 @@ Walkthrough: `docs/demo.md`. Shape of the system: `docs/architecture.md`.
 
 ## Release
 
-`.github/workflows/pytest.yml` runs the suite on every push and pull request. `.github/workflows/release.yml` runs checks and a local image build on `dev`. Deploy jobs run only from a manual dispatch with `deploy` set, and they print a placeholder. They do not call a host.
+`.github/workflows/pytest.yml` runs the suite on every push and pull request. `.github/workflows/release.yml` runs checks, `check_migrations`, and a local image build on `dev`. Deploy jobs run only from a manual dispatch with `deploy` set, and they print a placeholder. They do not call a host.
+
+Schema changes and rollback: `docs/runbooks/migrations.md`.

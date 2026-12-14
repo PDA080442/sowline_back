@@ -26,6 +26,11 @@ jobs:
           DJANGO_SETTINGS_MODULE: config.settings.test
           SECRET_KEY: ci-test-secret
         run: python manage.py check
+      - name: Reversible migrations
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+          SECRET_KEY: ci-test-secret
+        run: python manage.py check_migrations
       - name: Run pytest
         env:
           DJANGO_SETTINGS_MODULE: config.settings.test
@@ -48,7 +53,8 @@ jobs:
       - name: Placeholder backend deploy
         run: |
           echo "Backend deploy is not configured."
-          echo "Point this step at a host hook when one exists. This job does not call an external host."
+          echo "Before shifting traffic, run python manage.py migrate. Then point this step at a host hook."
+          echo "This job does not call an external host."
 
   deploy-worker:
     needs: build
