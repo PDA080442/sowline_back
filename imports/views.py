@@ -365,3 +365,26 @@ class ImportJobRerunView(APIView):
             plan_item_ids=body.validated_data.get("plan_item_ids"),
         )
         return Response(ImportJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
+
+
+class WorkspaceSlaView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id):
+        from core.exceptions import ApiError
+        from imports.services.sla import sla_report
+
+        workspace = require_member(workspace_id=workspace_id, user=request.user)
+        raw = request.query_params.get("window_days", "30")
+        try:
+            window_days = int(raw)
+        except (TypeError, ValueError):
+            window_days = 0
+        if window_days < 1 or window_days > 90:
+            raise ApiError(
+                detail="window_days must be between 1 and 90.",
+                code="VALIDATION_ERROR",
+                status_code=status.HTTP_400_BAD_REQUEST,
+                field_errors={"window_days": ["Must be between 1 and 90."]},
+            )
+        return Response(sla_report(workspace=workspace, window_days=window_days))

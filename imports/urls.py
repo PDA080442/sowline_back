@@ -18,6 +18,7 @@ from imports.views import (
     ImportJobPublishView,
     ImportJobRerunView,
     ImportJobRowsView,
+    WorkspaceSlaView,
 )
 
 urlpatterns = [
@@ -35,6 +36,11 @@ urlpatterns = [
         "workspaces/<uuid:workspace_id>/import-history/",
         ImportHistoryView.as_view(),
         name="import-history",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/sla/",
+        WorkspaceSlaView.as_view(),
+        name="workspace-sla",
     ),
     path(
         "workspaces/<uuid:workspace_id>/publish-windows/",
