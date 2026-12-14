@@ -22,6 +22,7 @@ from imports.models import (
 )
 from imports.services.access import require_editor, require_member
 from imports.services.dry_run import get_job
+from sources.services.snapshots import get_active_snapshot
 from jira.services.crypto import decrypt_secret
 from jira.services.jira_client import JiraAuthError, JiraClientError
 from publishing.services.jira_writer import (
@@ -102,6 +103,19 @@ def start_publish(*, workspace_id, user: User, dry_run_job_id, strategy: str = "
         summary={"blocked_rows": blocking, "strategy": strategy},
     )
     _copy_plan(dry_run, job)
+    active = None
+    if dry_run.template.source_type and dry_run.template.source_id:
+        active = get_active_snapshot(
+            source_type=dry_run.template.source_type,
+            source_id=dry_run.template.source_id,
+        )
+    job.summary = {
+        **(job.summary or {}),
+        "snapshot_id": str(dry_run.snapshot_id),
+        "active_snapshot_id": str(active.id) if active else None,
+        "snapshot_drift": bool(active and active.id != dry_run.snapshot_id),
+    }
+    job.save(update_fields=["summary", "updated_at"])
     log_action(
         action="import_job.publish.requested",
         entity_type="import_job",
@@ -362,6 +376,7 @@ def execute_publish(job_id: str) -> None:
     job.stage = ImportJobStage.DONE
     job.finished_at = timezone.now()
     job.summary = {
+        **(job.summary or {}),
         "created": created,
         "failed": failed,
         "skipped": skipped,
