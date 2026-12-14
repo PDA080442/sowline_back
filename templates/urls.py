@@ -3,6 +3,10 @@ from django.urls import path
 
 from templates.views import (
     ConnectionFieldHintsView,
+    LookupTableDeactivateView,
+    LookupTableDetailView,
+    LookupTableListCreateView,
+    TransformCatalogView,
     ImportTemplateCopyView,
     ImportTemplateDeactivateView,
     ImportTemplateDetailView,
@@ -19,6 +23,26 @@ urlpatterns = [
         "workspaces/<uuid:workspace_id>/jira-connections/<uuid:connection_id>/field-hints/",
         ConnectionFieldHintsView.as_view(),
         name="jira-connection-field-hints",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/transform-catalog/",
+        TransformCatalogView.as_view(),
+        name="transform-catalog",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/lookup-tables/",
+        LookupTableListCreateView.as_view(),
+        name="lookup-table-list-create",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/lookup-tables/<uuid:pk>/",
+        LookupTableDetailView.as_view(),
+        name="lookup-table-detail",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/lookup-tables/<uuid:pk>/deactivate/",
+        LookupTableDeactivateView.as_view(),
+        name="lookup-table-deactivate",
     ),
     path(
         "workspaces/<uuid:workspace_id>/import-templates/",

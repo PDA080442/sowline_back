@@ -32,6 +32,7 @@ class MappingSourceKind(models.TextChoices):
     FALLBACK = "fallback", "Fallback"
     DEFAULT = "default", "Default"
     ENUM_MAPPING = "enum_mapping", "Enum mapping"
+    PIPELINE = "pipeline", "Pipeline"
 
 
 class ImportTemplate(models.Model):
@@ -217,3 +218,64 @@ class TemplateFieldMapping(models.Model):
 
     def __str__(self) -> str:
         return f"{self.jira_field_key} ({self.source_kind})"
+
+
+class LookupTable(models.Model):
+    """Reusable source-value to Jira-value dictionary inside a workspace."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(
+        "tenants.Workspace",
+        on_delete=models.CASCADE,
+        related_name="lookup_tables",
+    )
+    name = models.CharField(max_length=255)
+    description = models.CharField(max_length=2000, blank=True, default="")
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_lookup_tables",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workspace", "name"],
+                condition=models.Q(is_active=True),
+                name="unique_active_lookup_table_name_per_workspace",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["workspace", "is_active"]),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class LookupEntry(models.Model):
+    table = models.ForeignKey(
+        LookupTable,
+        on_delete=models.CASCADE,
+        related_name="entries",
+    )
+    source_value = models.CharField(max_length=512)
+    target_value = models.CharField(max_length=512, blank=True, default="")
+
+    class Meta:
+        ordering = ["source_value"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["table", "source_value"],
+                name="unique_lookup_entry_source_per_table",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.source_value} -> {self.target_value}"

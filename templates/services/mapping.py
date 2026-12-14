@@ -44,7 +44,7 @@ def _require_draft(version: TemplateVersion, user: User) -> None:
         )
 
 
-def _check_config(source_kind: str, config: dict, path: str) -> None:
+def _check_config(source_kind: str, config: dict, path: str, workspace=None) -> None:
     if not isinstance(config, dict):
         raise ApiError(
             detail="Mapping config must be an object.",
@@ -52,6 +52,11 @@ def _check_config(source_kind: str, config: dict, path: str) -> None:
             field_errors={path: ["Mapping config must be an object."]},
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+    if source_kind == MappingSourceKind.PIPELINE or config.get("pipeline"):
+        from templates.services.transforms import validate_pipeline
+
+        validate_pipeline(config.get("pipeline"), workspace=workspace, path=path)
+        return
     required = _CONFIG_REQUIREMENTS.get(source_kind, ())
     for key in required:
         if key not in config or config[key] in (None, "", []):
@@ -167,6 +172,7 @@ def replace_rules(*, version: TemplateVersion, user: User, rules: list[dict]) ->
                 mapping["source_kind"],
                 mapping.get("config") or {},
                 f"rules[{index}].mappings[{mapping_index}].config",
+                workspace=version.template.workspace,
             )
         _check_row_filter(rule.get("row_filter"), f"rules[{index}].row_filter")
 
