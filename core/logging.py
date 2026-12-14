@@ -23,22 +23,39 @@ REDACTED = "***REDACTED***"
 DATABASE_URL_PATTERN = re.compile(r"(postgres(?:ql)?://[^:]+:)([^@]+)(@)")
 
 
+def redact_text(value: str) -> str:
+    """Strip credentials that show up inside a free-text message."""
+    if not isinstance(value, str) or not value:
+        return value
+    value = DATABASE_URL_PATTERN.sub(r"\1" + REDACTED + r"\3", value)
+    value = re.sub(r"(?i)(bearer\s+)\S+", r"\1" + REDACTED, value)
+    value = re.sub(
+        r"(?i)((?:api_token|password|secret|authorization)\s*[=:]\s*)\S+",
+        r"\1" + REDACTED,
+        value,
+    )
+    return value
+
+
 def redact_value(key: str, value: Any) -> Any:
     key_lower = key.lower()
     if key_lower in SENSITIVE_KEYS:
         return REDACTED
     if isinstance(value, str):
-        if "://" in value and "@" in value:
-            return DATABASE_URL_PATTERN.sub(r"\1" + REDACTED + r"\3", value)
+        return redact_text(value)
     if isinstance(value, dict):
         return redact_mapping(value)
     if isinstance(value, list):
-        return [redact_mapping(item) if isinstance(item, dict) else item for item in value]
+        return [redact_mapping(item) if isinstance(item, dict) else redact_text(item) if isinstance(item, str) else item for item in value]
     return value
 
 
 def redact_mapping(data: dict[str, Any]) -> dict[str, Any]:
     return {key: redact_value(key, value) for key, value in data.items()}
+
+
+def redact_event_dict(_, __, event_dict: dict[str, Any]) -> dict[str, Any]:
+    return redact_mapping(event_dict)
 
 
 def add_trace_id(_, __, event_dict: dict[str, Any]) -> dict[str, Any]:
@@ -57,6 +74,7 @@ def configure_structlog(*, json_logs: bool = True) -> None:
         structlog.processors.TimeStamper(fmt="iso"),
         structlog.processors.StackInfoRenderer(),
         structlog.processors.format_exc_info,
+        redact_event_dict,
     ]
 
     if json_logs:
