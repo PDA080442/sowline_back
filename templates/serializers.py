@@ -215,6 +215,53 @@ class TemplateVersionUpdateSerializer(serializers.Serializer):
     note = serializers.CharField(max_length=MAX_VERSION_NOTE_LENGTH, allow_blank=True)
 
 
+class MappingWriteSerializer(serializers.Serializer):
+    jira_field_key = serializers.CharField(max_length=255)
+    jira_field_name = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    source_kind = serializers.ChoiceField(choices=MappingSourceKind.choices)
+    config = serializers.JSONField()
+    position = serializers.IntegerField(required=False, min_value=0)
+
+
+class RuleWriteSerializer(serializers.Serializer):
+    client_key = serializers.CharField(max_length=64)
+    name = serializers.CharField(max_length=255)
+    position = serializers.IntegerField(required=False, min_value=0)
+    issue_type_id = serializers.CharField(max_length=64)
+    issue_type_name = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    parent_client_key = serializers.CharField(max_length=64, required=False, allow_blank=True, allow_null=True)
+    key_column = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    parent_column = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    row_filter = serializers.JSONField(required=False)
+    mappings = MappingWriteSerializer(many=True, required=False, default=list)
+
+    def validate_name(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Name is required.")
+        return cleaned
+
+
+class RulesReplaceSerializer(serializers.Serializer):
+    rules = RuleWriteSerializer(many=True)
+
+
+class ValidationIssueSerializer(serializers.Serializer):
+    severity = serializers.CharField()
+    code = serializers.CharField()
+    message = serializers.CharField()
+    rule_id = serializers.CharField(required=False, allow_null=True)
+    field = serializers.CharField(required=False, allow_null=True)
+
+
+class TemplateValidationSerializer(serializers.Serializer):
+    valid = serializers.BooleanField()
+    dry_run_allowed = serializers.BooleanField()
+    error_count = serializers.IntegerField()
+    warning_count = serializers.IntegerField()
+    issues = ValidationIssueSerializer(many=True)
+
+
 class ImportTemplateCopySerializer(serializers.Serializer):
     name = serializers.CharField(min_length=MIN_TEMPLATE_NAME_LENGTH, max_length=MAX_TEMPLATE_NAME_LENGTH)
     description = serializers.CharField(

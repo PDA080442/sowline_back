@@ -9,6 +9,8 @@ from templates.views import (
     TemplateVersionDetailView,
     TemplateVersionListCreateView,
     TemplateVersionPublishView,
+    TemplateVersionRulesView,
+    TemplateVersionValidateView,
 )
 
 urlpatterns = [
@@ -46,5 +48,15 @@ urlpatterns = [
         "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/versions/<uuid:version_id>/publish/",
         TemplateVersionPublishView.as_view(),
         name="import-template-version-publish",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/versions/<uuid:version_id>/rules/",
+        TemplateVersionRulesView.as_view(),
+        name="import-template-version-rules",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/versions/<uuid:version_id>/validate/",
+        TemplateVersionValidateView.as_view(),
+        name="import-template-version-validate",
     ),
 ]

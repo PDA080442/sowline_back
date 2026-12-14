@@ -15,3 +15,5 @@ def test_openapi_schema_contains_import_template_paths(api_client):
     assert "/api/workspaces/{workspace_id}/import-templates/{id}/copy/" in paths
     assert "/api/workspaces/{workspace_id}/import-templates/{id}/versions/" in paths
     assert "/api/workspaces/{workspace_id}/import-templates/{id}/versions/{version_id}/publish/" in paths
+    assert "/api/workspaces/{workspace_id}/import-templates/{id}/versions/{version_id}/rules/" in paths
+    assert "/api/workspaces/{workspace_id}/import-templates/{id}/versions/{version_id}/validate/" in paths

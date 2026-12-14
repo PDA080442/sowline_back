@@ -82,26 +82,31 @@ PY
 
 read -r TEMPLATE_ID VERSION_ID < /tmp/templates_smoke_ids.txt
 
-echo "==> publish draft"
-curl -sf -X POST "${BASE_URL}/api/workspaces/${WORKSPACE_ID}/import-templates/${TEMPLATE_ID}/versions/${VERSION_ID}/publish/" \
-  -H "Authorization: Bearer ${ACCESS}" >/tmp/templates_smoke_pub.json
+echo "==> replace rules"
+curl -sf -X PUT "${BASE_URL}/api/workspaces/${WORKSPACE_ID}/import-templates/${TEMPLATE_ID}/versions/${VERSION_ID}/rules/" \
+  -H "Authorization: Bearer ${ACCESS}" \
+  -H "Content-Type: application/json" \
+  -d '{"rules":[{"client_key":"story","name":"Story","issue_type_id":"10001","issue_type_name":"Story","row_filter":{"match":"all"},"mappings":[{"jira_field_key":"summary","source_kind":"column","config":{"column":"Summary"}}]}]}' \
+  >/tmp/templates_smoke_rules.json
 
 python3 - << 'PY'
 import json
-data = json.load(open("/tmp/templates_smoke_pub.json"))
-assert data["status"] == "published"
-print("published", data["version_number"])
+data = json.load(open("/tmp/templates_smoke_rules.json"))
+assert data["rules"][0]["mappings"][0]["jira_field_key"] == "summary"
+print("rules", len(data["rules"]))
 PY
 
-echo "==> version history"
-curl -sf "${BASE_URL}/api/workspaces/${WORKSPACE_ID}/import-templates/${TEMPLATE_ID}/versions/" \
-  -H "Authorization: Bearer ${ACCESS}" >/tmp/templates_smoke_hist.json
+echo "==> validate before metadata sync"
+curl -sf -X POST "${BASE_URL}/api/workspaces/${WORKSPACE_ID}/import-templates/${TEMPLATE_ID}/versions/${VERSION_ID}/validate/" \
+  -H "Authorization: Bearer ${ACCESS}" >/tmp/templates_smoke_validate.json
+
 python3 - << 'PY'
 import json
-data = json.load(open("/tmp/templates_smoke_hist.json"))
-assert len(data) == 1
-assert data[0]["status"] == "published"
-print("history ok")
+data = json.load(open("/tmp/templates_smoke_validate.json"))
+assert data["valid"] is False
+assert data["dry_run_allowed"] is False
+assert any(item["code"] == "METADATA_NOT_READY" for item in data["issues"])
+print("validation blocked without metadata")
 PY
 
 echo "EP5 template smoke passed"
