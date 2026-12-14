@@ -11,6 +11,10 @@ from core.openapi import (
 from templates.serializers import (
     ConnectionFieldHintsSerializer,
     ImportTemplateCopySerializer,
+    ReviewCommentSerializer,
+    ReviewCommentWriteSerializer,
+    ReviewDecisionSerializer,
+    VersionCompareSerializer,
     LookupTableSerializer,
     LookupTableUpdateSerializer,
     LookupTableWriteSerializer,
@@ -292,6 +296,68 @@ version_update_schema = extend_schema(
         400: API_ERROR_400,
         **_AUTH_ERRORS,
     },
+)
+
+version_submit_review_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="import_template_version_submit_review",
+    summary="Submit draft for review",
+    description="Moves a valid draft to in_review. Editors cannot publish directly.",
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH, VERSION_ID_PATH],
+    request=None,
+    responses={200: OpenApiResponse(response=TemplateVersionSerializer), 400: API_ERROR_400, **_AUTH_ERRORS},
+)
+
+version_review_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="import_template_version_review",
+    summary="Approve or reject a version",
+    description="Admin only. approved publishes the version and stores a rules snapshot. rejected returns it to draft and requires a comment.",
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH, VERSION_ID_PATH],
+    request=ReviewDecisionSerializer,
+    responses={200: OpenApiResponse(response=TemplateVersionSerializer), 400: API_ERROR_400, **_AUTH_ERRORS},
+)
+
+version_archive_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="import_template_version_archive",
+    summary="Archive a published version",
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH, VERSION_ID_PATH],
+    request=None,
+    responses={200: OpenApiResponse(response=TemplateVersionSerializer), 400: API_ERROR_400, **_AUTH_ERRORS},
+)
+
+version_comments_schema = {
+    "get": extend_schema(
+        tags=[IMPORT_TEMPLATES_TAG],
+        operation_id="import_template_version_comments",
+        summary="List review comments",
+        parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH, VERSION_ID_PATH],
+        responses={200: OpenApiResponse(response=ReviewCommentSerializer(many=True)), 401: API_ERROR_401, 404: API_ERROR_404},
+    ),
+    "post": extend_schema(
+        tags=[IMPORT_TEMPLATES_TAG],
+        operation_id="import_template_version_comment_create",
+        summary="Add review comment",
+        parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH, VERSION_ID_PATH],
+        request=ReviewCommentWriteSerializer,
+        responses={201: OpenApiResponse(response=ReviewCommentSerializer), 400: API_ERROR_400, **_AUTH_ERRORS},
+    ),
+}
+
+version_compare_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="import_template_version_compare",
+    summary="Compare two template versions",
+    description="Diff rules, parent links and field mappings. Published versions compare the snapshot taken at publish time.",
+    parameters=[
+        TRACE_ID_HEADER,
+        WORKSPACE_ID_PATH,
+        TEMPLATE_ID_PATH,
+        OpenApiParameter(name="left", type=str, location=OpenApiParameter.QUERY, required=True),
+        OpenApiParameter(name="right", type=str, location=OpenApiParameter.QUERY, required=True),
+    ],
+    responses={200: OpenApiResponse(response=VersionCompareSerializer), 400: API_ERROR_400, 401: API_ERROR_401, 404: API_ERROR_404},
 )
 
 transform_catalog_schema = extend_schema(

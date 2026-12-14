@@ -18,7 +18,12 @@ from templates.openapi import (
     version_create_schema,
     version_detail_schema,
     version_list_schema,
+    version_archive_schema,
+    version_comments_schema,
+    version_compare_schema,
     version_publish_schema,
+    version_review_schema,
+    version_submit_review_schema,
     field_hints_schema,
     version_rules_schema,
     version_update_schema,
@@ -30,7 +35,11 @@ from templates.serializers import (
     LookupTableUpdateSerializer,
     LookupTableWriteSerializer,
     ImportTemplateCopySerializer,
+    ReviewCommentSerializer,
+    ReviewCommentWriteSerializer,
+    ReviewDecisionSerializer,
     RulesReplaceSerializer,
+    VersionCompareSerializer,
     TemplateValidationSerializer,
     ImportTemplateCreateSerializer,
     ImportTemplateSerializer,
@@ -41,6 +50,7 @@ from templates.serializers import (
     TemplateVersionUpdateSerializer,
 )
 from templates.services import lookups as lookup_service
+from templates.services import review as review_service
 from templates.services import mapping as mapping_service
 from templates.services.hints import issue_type_field_hints
 from templates.services.transforms import catalog as transform_catalog
@@ -350,3 +360,95 @@ class LookupTableDeactivateView(APIView):
         table = lookup_service.get_lookup_table(workspace_id=workspace_id, table_id=pk, user=request.user)
         table = lookup_service.deactivate_lookup_table(table=table, user=request.user)
         return Response(LookupTableSerializer(table).data)
+
+
+@extend_schema_view(post=version_submit_review_schema)
+class TemplateVersionSubmitReviewView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, workspace_id, pk, version_id):
+        template = template_service.get_template(workspace_id=workspace_id, template_id=pk, user=request.user)
+        version = template_service.get_version(template=template, version_id=version_id, user=request.user)
+        version = review_service.submit_for_review(version=version, user=request.user)
+        return Response(TemplateVersionSerializer(version).data)
+
+
+@extend_schema_view(post=version_review_schema)
+class TemplateVersionReviewView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, workspace_id, pk, version_id):
+        template = template_service.get_template(workspace_id=workspace_id, template_id=pk, user=request.user)
+        version = template_service.get_version(template=template, version_id=version_id, user=request.user)
+        serializer = ReviewDecisionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        version = review_service.decide_review(
+            version=version,
+            user=request.user,
+            decision=serializer.validated_data["decision"],
+            comment=serializer.validated_data.get("comment") or "",
+        )
+        return Response(TemplateVersionSerializer(version).data)
+
+
+@extend_schema_view(post=version_archive_schema)
+class TemplateVersionArchiveView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, workspace_id, pk, version_id):
+        template = template_service.get_template(workspace_id=workspace_id, template_id=pk, user=request.user)
+        version = template_service.get_version(template=template, version_id=version_id, user=request.user)
+        version = review_service.archive_version(version=version, user=request.user)
+        return Response(TemplateVersionSerializer(version).data)
+
+
+@extend_schema_view(
+    get=version_comments_schema["get"],
+    post=version_comments_schema["post"],
+)
+class TemplateVersionCommentListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id, pk, version_id):
+        template = template_service.get_template(workspace_id=workspace_id, template_id=pk, user=request.user)
+        version = template_service.get_version(template=template, version_id=version_id, user=request.user)
+        comments = review_service.list_comments(version=version, user=request.user)
+        return Response(ReviewCommentSerializer(comments, many=True).data)
+
+    def post(self, request, workspace_id, pk, version_id):
+        template = template_service.get_template(workspace_id=workspace_id, template_id=pk, user=request.user)
+        version = template_service.get_version(template=template, version_id=version_id, user=request.user)
+        serializer = ReviewCommentWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        comment = review_service.add_comment(
+            version=version,
+            user=request.user,
+            body=serializer.validated_data["body"],
+        )
+        return Response(ReviewCommentSerializer(comment).data, status=status.HTTP_201_CREATED)
+
+
+@extend_schema_view(get=version_compare_schema)
+class TemplateVersionCompareView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id, pk):
+        template = template_service.get_template(workspace_id=workspace_id, template_id=pk, user=request.user)
+        left = request.query_params.get("left")
+        right = request.query_params.get("right")
+        if not left or not right:
+            from core.exceptions import ApiError
+
+            raise ApiError(
+                detail="left and right version ids are required.",
+                code="VALIDATION_ERROR",
+                field_errors={"left": ["Query params left and right are required."]},
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        report = review_service.compare_versions(
+            template=template,
+            left_id=left,
+            right_id=right,
+            user=request.user,
+        )
+        return Response(VersionCompareSerializer(report).data)

@@ -58,6 +58,10 @@ class TemplateVersionSummarySerializer(serializers.Serializer):
     created_by_id = serializers.UUIDField(allow_null=True)
     published_by_id = serializers.UUIDField(allow_null=True)
     published_at = serializers.DateTimeField(allow_null=True)
+    submitted_at = serializers.DateTimeField(allow_null=True)
+    reviewed_at = serializers.DateTimeField(allow_null=True)
+    reviewed_by_id = serializers.UUIDField(allow_null=True)
+    review_decision = serializers.CharField(allow_blank=True)
     created_at = serializers.DateTimeField()
     updated_at = serializers.DateTimeField()
 
@@ -71,6 +75,10 @@ class TemplateVersionSummarySerializer(serializers.Serializer):
             "created_by_id": str(instance.created_by_id) if instance.created_by_id else None,
             "published_by_id": str(instance.published_by_id) if instance.published_by_id else None,
             "published_at": instance.published_at,
+            "submitted_at": instance.submitted_at,
+            "reviewed_at": instance.reviewed_at,
+            "reviewed_by_id": str(instance.reviewed_by_id) if instance.reviewed_by_id else None,
+            "review_decision": instance.review_decision,
             "created_at": instance.created_at,
             "updated_at": instance.updated_at,
         }
@@ -302,6 +310,46 @@ class ImportTemplateCopySerializer(serializers.Serializer):
         if not cleaned:
             raise serializers.ValidationError("Name is required.")
         return cleaned
+
+
+class ReviewDecisionSerializer(serializers.Serializer):
+    decision = serializers.ChoiceField(choices=["approved", "rejected"])
+    comment = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class ReviewCommentSerializer(serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    author_id = serializers.UUIDField(allow_null=True, read_only=True)
+    body = serializers.CharField()
+    created_at = serializers.DateTimeField(read_only=True)
+
+    def to_representation(self, instance):
+        return {
+            "id": str(instance.id),
+            "author_id": str(instance.author_id) if instance.author_id else None,
+            "body": instance.body,
+            "created_at": instance.created_at,
+        }
+
+
+class ReviewCommentWriteSerializer(serializers.Serializer):
+    body = serializers.CharField(max_length=4000)
+
+    def validate_body(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Comment cannot be empty.")
+        return cleaned
+
+
+class VersionCompareSerializer(serializers.Serializer):
+    left_version_id = serializers.UUIDField()
+    right_version_id = serializers.UUIDField()
+    left_version_number = serializers.IntegerField()
+    right_version_number = serializers.IntegerField()
+    added_rules = serializers.ListField(child=serializers.CharField())
+    removed_rules = serializers.ListField(child=serializers.CharField())
+    changed_rules = serializers.ListField(child=serializers.DictField())
 
 
 class LookupEntrySerializer(serializers.Serializer):
