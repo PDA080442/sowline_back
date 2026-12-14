@@ -100,6 +100,15 @@ def _normalize_field_errors(detail) -> dict:
     return {"non_field_errors": [str(detail)]}
 
 
+def _is_blacklisted_token_message(detail_text: str) -> bool:
+    """simplejwt translates 'Token is blacklisted' before it reaches the handler."""
+    from django.utils.translation import gettext as _
+
+    if not detail_text:
+        return False
+    return detail_text == str(_("Token is blacklisted")) or "blacklist" in detail_text.lower()
+
+
 def _resolve_401(data, default_message):
     """Distinguish expired/invalid JWT so the frontend can redirect to login."""
     if not isinstance(data, dict):
@@ -116,6 +125,9 @@ def _resolve_401(data, default_message):
         first = messages[0]
         if isinstance(first, dict) and first.get("message"):
             text = str(first["message"]).lower()
+    detail_text = "" if isinstance(detail, dict) else str(detail or "")
+    if _is_blacklisted_token_message(detail_text) or "blacklist" in text or "blacklist" in detail_text.lower():
+        return "UNAUTHORIZED", "Refresh token is no longer valid. Please sign in again."
     if "invalid" not in text and "expired" in text:
         return "TOKEN_EXPIRED", "Access token expired. Please sign in again."
     return "TOKEN_NOT_VALID", "Token is invalid. Please sign in again."
