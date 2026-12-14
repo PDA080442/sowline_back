@@ -19,6 +19,7 @@ from imports.openapi import (
 from imports.schedules import create_schedule, list_schedules
 from imports.serializers import (
     ImportJobCreateSerializer,
+    ImportJobProgressSerializer,
     ImportScheduleCreateSerializer,
     ImportScheduleSerializer,
     PublishDiffSerializer,
@@ -128,6 +129,29 @@ class ImportJobDiffView(APIView):
     def get(self, request, workspace_id, pk):
         report = diff_service.build_diff(workspace_id=workspace_id, job_id=pk, user=request.user)
         return Response(PublishDiffSerializer(report).data)
+
+
+class ImportJobProgressView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id, pk):
+        job = dry_run_service.get_job(workspace_id=workspace_id, job_id=pk, user=request.user)
+        errors = ImportValidationError.objects.filter(job=job).select_related("row")
+        total = job.progress_total or 0
+        percent = 100 if job.status in {"succeeded", "partial", "failed", "cancelled"} and total == 0 else 0
+        if total:
+            percent = min(100, int(job.progress_current * 100 / total))
+        payload = {
+            "id": job.id,
+            "status": job.status,
+            "stage": job.stage,
+            "progress_current": job.progress_current,
+            "progress_total": total,
+            "percent": percent,
+            "cancellable": job.status in {"queued", "running"},
+            "errors": errors,
+        }
+        return Response(ImportJobProgressSerializer(payload).data)
 
 
 class ImportJobCancelView(APIView):

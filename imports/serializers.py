@@ -175,6 +175,17 @@ class ImportValidationErrorSerializer(serializers.Serializer):
         }
 
 
+class ImportJobProgressSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    status = serializers.CharField()
+    stage = serializers.CharField()
+    progress_current = serializers.IntegerField()
+    progress_total = serializers.IntegerField()
+    percent = serializers.IntegerField()
+    cancellable = serializers.BooleanField()
+    errors = ImportValidationErrorSerializer(many=True)
+
+
 class PublishPlanItemSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     row_id = serializers.UUIDField()
