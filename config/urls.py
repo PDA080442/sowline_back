@@ -33,6 +33,7 @@ urlpatterns = [
     path("api/", include("templates.urls")),
     path("api/", include("imports.urls")),
     path("api/", include("audit.urls")),
+    path("api/", include("notifications.urls")),
 ]
 
 if settings.DEBUG:
