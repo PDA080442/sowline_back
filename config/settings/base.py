@@ -147,7 +147,7 @@ REST_FRAMEWORK = {
 SPECTACULAR_SETTINGS = {
     "TITLE": "Jira Backlog Import API",
     "DESCRIPTION": (
-        "REST API for Jira Backlog Import Service (EP1–EP3). "
+        "REST API for Jira Backlog Import Service (EP1–EP5). "
         "Unified errors: `{ traceId, code, message, fieldErrors }`. "
         "Authenticated endpoints require `Authorization: Bearer <access>` JWT. "
         "Optional header `X-Trace-Id` for correlation."
@@ -201,6 +201,13 @@ SPECTACULAR_SETTINGS = {
             "description": (
                 "Google Sheets connected by URL or spreadsheet ID. Snapshot refresh runs "
                 "in Celery via global service account; exposes tabs, columns, preview rows."
+            ),
+        },
+        {
+            "name": "Import Templates",
+            "description": (
+                "Versioned import templates bound to a Jira connection. "
+                "Draft versions can be edited and published; published versions stay in history."
             ),
         },
     ],
