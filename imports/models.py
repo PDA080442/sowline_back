@@ -204,6 +204,8 @@ class PublishPlanItem(models.Model):
     jira_issue_id = models.CharField(max_length=64, blank=True, default="")
     attempt_count = models.PositiveIntegerField(default=0)
     last_error = models.CharField(max_length=MAX_ERROR_MESSAGE_LENGTH, blank=True, default="")
+    link_status = models.CharField(max_length=16, blank=True, default="")
+    link_error = models.CharField(max_length=MAX_ERROR_MESSAGE_LENGTH, blank=True, default="")
 
     class Meta:
         ordering = ["sort_order"]

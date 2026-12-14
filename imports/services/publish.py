@@ -24,7 +24,14 @@ from imports.services.access import require_editor, require_member
 from imports.services.dry_run import get_job
 from jira.services.crypto import decrypt_secret
 from jira.services.jira_client import JiraAuthError, JiraClientError
-from publishing.services.jira_writer import build_create_payload, post_issue
+from publishing.services.jira_writer import (
+    add_issues_to_sprint,
+    build_create_payload,
+    fetch_my_permissions,
+    post_issue,
+    put_issue,
+)
+from publishing.services.rate_limit import acquire as acquire_rate_limit
 
 logger = get_logger("imports.publish")
 
@@ -159,7 +166,28 @@ def execute_publish(job_id: str) -> None:
     connection = job.template.jira_connection
     token = decrypt_secret(connection.api_token_encrypted)
     project_key = connection.project_key
+    permissions = fetch_my_permissions(
+        base_url=connection.base_url,
+        email=connection.email,
+        api_token=token,
+        project_key=project_key,
+    )
+    if not permissions.get("CREATE_ISSUES"):
+        job.status = ImportJobStatus.FAILED
+        job.error_message = "Jira user cannot create issues in this project."
+        job.finished_at = timezone.now()
+        job.summary = {"created": 0, "failed": 0, "skipped": 0, "permission": "CREATE_ISSUES"}
+        job.save(update_fields=["status", "error_message", "finished_at", "summary", "updated_at"])
+        return
     items = list(job.plan_items.order_by("sort_order"))
+    for item in items:
+        if item.status != PlanItemStatus.PLANNED:
+            continue
+        summary = str((item.fields or {}).get("summary") or "").strip()
+        if not summary:
+            item.status = PlanItemStatus.SKIPPED
+            item.last_error = "Required field summary is empty."
+            item.save(update_fields=["status", "last_error"])
     job.status = ImportJobStatus.RUNNING
     job.stage = ImportJobStage.PUBLISH
     job.started_at = timezone.now()
@@ -199,6 +227,7 @@ def execute_publish(job_id: str) -> None:
                 fields=item.fields or {},
             )
             try:
+                acquire_rate_limit(connection_id=str(connection.id))
                 result, attempts = create_with_retry(
                     base_url=connection.base_url,
                     email=connection.email,
@@ -255,4 +284,65 @@ def execute_publish(job_id: str) -> None:
         "requests_planned": len(items) - skipped,
     }
     job.save(update_fields=["status", "stage", "finished_at", "summary", "updated_at"])
+    _apply_links(job, connection, token)
     logger.info("publish_finished", job_id=str(job.id), status=final, **job.summary)
+
+
+def _apply_links(job: ImportJob, connection, token: str) -> None:
+    """Parents are already created (plan is ordered). Then parent, epic and sprint links."""
+    items = list(job.plan_items.select_related("parent_item").order_by("sort_order"))
+    for item in items:
+        if item.status != PlanItemStatus.CREATED or not item.jira_issue_key:
+            continue
+        fields = {}
+        parent = item.parent_item
+        if parent and parent.jira_issue_key:
+            fields["parent"] = {"key": parent.jira_issue_key}
+            if (parent.issue_type_name or "").lower() == "epic":
+                fields["epic"] = {"key": parent.jira_issue_key}
+        sprint_id = str((item.fields or {}).get("sprint") or "")
+        try:
+            if fields:
+                acquire_rate_limit(connection_id=str(connection.id))
+                call_with_retry(
+                    lambda: put_issue(
+                        base_url=connection.base_url,
+                        email=connection.email,
+                        api_token=token,
+                        issue_key=item.jira_issue_key,
+                        fields=fields,
+                    ),
+                )
+            if sprint_id:
+                acquire_rate_limit(connection_id=str(connection.id))
+                call_with_retry(
+                    lambda: add_issues_to_sprint(
+                        base_url=connection.base_url,
+                        email=connection.email,
+                        api_token=token,
+                        sprint_id=sprint_id,
+                        issue_keys=[item.jira_issue_key],
+                    ),
+                )
+        except (JiraClientError, JiraAuthError) as exc:
+            item.link_status = "failed"
+            item.link_error = str(exc)[:2000]
+        else:
+            item.link_status = "linked" if (fields or sprint_id) else "not_needed"
+            item.link_error = ""
+        item.save(update_fields=["link_status", "link_error"])
+
+
+def call_with_retry(operation):
+    delay = 0.25
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            return operation()
+        except JiraAuthError:
+            raise
+        except JiraClientError as exc:
+            if not _retryable(exc) or attempt == MAX_ATTEMPTS:
+                raise
+            _sleep(delay)
+            delay *= 2
+    return None
