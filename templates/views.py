@@ -21,6 +21,7 @@ from templates.openapi import (
     version_archive_schema,
     version_comments_schema,
     version_compare_schema,
+    version_preview_schema,
     version_publish_schema,
     version_review_schema,
     version_submit_review_schema,
@@ -35,6 +36,8 @@ from templates.serializers import (
     LookupTableUpdateSerializer,
     LookupTableWriteSerializer,
     ImportTemplateCopySerializer,
+    PreviewRowRequestSerializer,
+    PreviewRowResponseSerializer,
     ReviewCommentSerializer,
     ReviewCommentWriteSerializer,
     ReviewDecisionSerializer,
@@ -51,6 +54,7 @@ from templates.serializers import (
 )
 from templates.services import lookups as lookup_service
 from templates.services import review as review_service
+from templates.services.preview import preview_row
 from templates.services import mapping as mapping_service
 from templates.services.hints import issue_type_field_hints
 from templates.services.transforms import catalog as transform_catalog
@@ -360,6 +364,24 @@ class LookupTableDeactivateView(APIView):
         table = lookup_service.get_lookup_table(workspace_id=workspace_id, table_id=pk, user=request.user)
         table = lookup_service.deactivate_lookup_table(table=table, user=request.user)
         return Response(LookupTableSerializer(table).data)
+
+
+@extend_schema_view(post=version_preview_schema)
+class TemplateVersionPreviewView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, workspace_id, pk, version_id):
+        template = template_service.get_template(workspace_id=workspace_id, template_id=pk, user=request.user)
+        version = template_service.get_version(template=template, version_id=version_id, user=request.user)
+        serializer = PreviewRowRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        payload = preview_row(
+            version=version,
+            user=request.user,
+            row=serializer.validated_data["row"],
+            rule_id=serializer.validated_data.get("rule_id"),
+        )
+        return Response(PreviewRowResponseSerializer(payload).data)
 
 
 @extend_schema_view(post=version_submit_review_schema)

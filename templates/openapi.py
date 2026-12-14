@@ -14,6 +14,8 @@ from templates.serializers import (
     ReviewCommentSerializer,
     ReviewCommentWriteSerializer,
     ReviewDecisionSerializer,
+    PreviewRowRequestSerializer,
+    PreviewRowResponseSerializer,
     VersionCompareSerializer,
     LookupTableSerializer,
     LookupTableUpdateSerializer,
@@ -295,6 +297,25 @@ version_update_schema = extend_schema(
         200: OpenApiResponse(response=TemplateVersionSerializer),
         400: API_ERROR_400,
         **_AUTH_ERRORS,
+    },
+)
+
+version_preview_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="import_template_version_preview_row",
+    summary="Preview one source row",
+    description=(
+        "Applies the template version to a single row and returns the Jira field values "
+        "plus an explain trace of each transform step. Rows that match no rule return matched=false. "
+        "Pass rule_id to force one rule even when the row filter does not match."
+    ),
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH, VERSION_ID_PATH],
+    request=PreviewRowRequestSerializer,
+    responses={
+        200: OpenApiResponse(response=PreviewRowResponseSerializer),
+        400: API_ERROR_400,
+        401: API_ERROR_401,
+        404: API_ERROR_404,
     },
 )
 

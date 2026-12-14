@@ -312,6 +312,46 @@ class ImportTemplateCopySerializer(serializers.Serializer):
         return cleaned
 
 
+class PreviewRowRequestSerializer(serializers.Serializer):
+    row = serializers.DictField()
+    rule_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+class PreviewStepSerializer(serializers.Serializer):
+    op = serializers.CharField()
+    before = serializers.CharField(allow_blank=True)
+    after = serializers.CharField(allow_blank=True)
+
+
+class PreviewFieldSerializer(serializers.Serializer):
+    jira_field_key = serializers.CharField()
+    jira_field_name = serializers.CharField(allow_blank=True)
+    value = serializers.CharField(allow_blank=True)
+    steps = PreviewStepSerializer(many=True)
+
+
+class PreviewRuleErrorSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    field = serializers.CharField()
+    message = serializers.CharField()
+
+
+class PreviewRuleSerializer(serializers.Serializer):
+    rule_id = serializers.UUIDField()
+    rule_name = serializers.CharField()
+    issue_type_id = serializers.CharField(allow_blank=True)
+    issue_type_name = serializers.CharField(allow_blank=True)
+    parent_key = serializers.CharField(allow_blank=True)
+    fields = PreviewFieldSerializer(many=True)
+    errors = PreviewRuleErrorSerializer(many=True)
+
+
+class PreviewRowResponseSerializer(serializers.Serializer):
+    version_id = serializers.UUIDField()
+    matched = serializers.BooleanField()
+    rules = PreviewRuleSerializer(many=True)
+
+
 class ReviewDecisionSerializer(serializers.Serializer):
     decision = serializers.ChoiceField(choices=["approved", "rejected"])
     comment = serializers.CharField(required=False, allow_blank=True, default="")
