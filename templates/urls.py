@@ -16,6 +16,7 @@ from templates.views import (
     TemplateVersionCompareView,
     TemplateVersionDetailView,
     TemplateVersionListCreateView,
+    TemplateVersionPreviewView,
     TemplateVersionPublishView,
     TemplateVersionReviewView,
     TemplateVersionRulesView,
@@ -83,6 +84,11 @@ urlpatterns = [
         "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/versions/<uuid:version_id>/",
         TemplateVersionDetailView.as_view(),
         name="import-template-version-detail",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/versions/<uuid:version_id>/preview-row/",
+        TemplateVersionPreviewView.as_view(),
+        name="import-template-version-preview-row",
     ),
     path(
         "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/versions/<uuid:version_id>/submit-review/",
