@@ -115,5 +115,6 @@ class ImportJobPublishView(APIView):
             user=request.user,
             dry_run_job_id=pk,
             strategy=body.validated_data.get("strategy") or "upsert",
+            sandbox_project_key=body.validated_data.get("sandbox_project_key") or "",
         )
         return Response(ImportJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)

@@ -30,6 +30,7 @@ class PublishRequestSerializer(serializers.Serializer):
         required=False,
         default="upsert",
     )
+    sandbox_project_key = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class ImportJobCreateSerializer(serializers.Serializer):
@@ -73,6 +74,7 @@ class ImportJobSerializer(serializers.Serializer):
             "snapshot_id": str(instance.snapshot_id),
             "kind": instance.kind,
             "strategy": instance.strategy,
+            "sandbox_project_key": instance.sandbox_project_key,
             "status": instance.status,
             "stage": instance.stage,
             "trigger": instance.trigger,

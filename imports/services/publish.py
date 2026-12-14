@@ -78,7 +78,14 @@ def create_with_retry(*, base_url, email, api_token, payload) -> tuple[dict, int
     raise last_error  # pragma: no cover
 
 
-def start_publish(*, workspace_id, user: User, dry_run_job_id, strategy: str = "upsert") -> ImportJob:
+def start_publish(
+    *,
+    workspace_id,
+    user: User,
+    dry_run_job_id,
+    strategy: str = "upsert",
+    sandbox_project_key: str = "",
+) -> ImportJob:
     dry_run = get_job(workspace_id=workspace_id, job_id=dry_run_job_id, user=user)
     require_editor(user=user, workspace=dry_run.workspace, action="start_publish")
     if dry_run.kind != ImportJobKind.DRY_RUN or dry_run.status != ImportJobStatus.SUCCEEDED:
@@ -100,6 +107,7 @@ def start_publish(*, workspace_id, user: User, dry_run_job_id, strategy: str = "
         triggered_by=user,
         source_job=dry_run,
         strategy=strategy,
+        sandbox_project_key=(sandbox_project_key or "").strip().upper(),
         summary={"blocked_rows": blocking, "strategy": strategy},
     )
     _copy_plan(dry_run, job)
@@ -137,7 +145,7 @@ def _copy_plan(dry_run: ImportJob, job: ImportJob) -> None:
         ImportValidationError.objects.filter(job=dry_run, severity="error").values_list("row_id", flat=True),
     )
     connection = dry_run.template.jira_connection
-    project_key = connection.project_key
+    project_key = job.sandbox_project_key or connection.project_key
     id_map = {}
     for item in dry_run.plan_items.select_related("row").order_by("sort_order"):
         blocked = item.row_id in error_row_ids
@@ -181,7 +189,7 @@ def execute_publish(job_id: str) -> None:
         return
     connection = job.template.jira_connection
     token = decrypt_secret(connection.api_token_encrypted)
-    project_key = connection.project_key
+    project_key = job.sandbox_project_key or connection.project_key
     permissions = fetch_my_permissions(
         base_url=connection.base_url,
         email=connection.email,
@@ -382,6 +390,7 @@ def execute_publish(job_id: str) -> None:
         "skipped": skipped,
         "reused": reused,
         "requests_planned": len(items) - skipped,
+        "sandbox_project_key": project_key if job.sandbox_project_key else "",
     }
     job.save(update_fields=["status", "stage", "finished_at", "summary", "updated_at"])
     _apply_links(job, connection, token)

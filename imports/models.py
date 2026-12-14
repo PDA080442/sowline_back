@@ -93,6 +93,7 @@ class ImportJob(models.Model):
         choices=PublishStrategy.choices,
         default=PublishStrategy.UPSERT,
     )
+    sandbox_project_key = models.CharField(max_length=64, blank=True, default="")
     status = models.CharField(
         max_length=16,
         choices=ImportJobStatus.choices,
