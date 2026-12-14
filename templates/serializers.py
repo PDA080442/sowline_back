@@ -1,0 +1,231 @@
+"""Serializers for import templates and versions."""
+from rest_framework import serializers
+
+from templates.constants import (
+    MAX_TEMPLATE_DESCRIPTION_LENGTH,
+    MAX_TEMPLATE_NAME_LENGTH,
+    MAX_VERSION_NOTE_LENGTH,
+    MIN_TEMPLATE_NAME_LENGTH,
+    SOURCE_TYPE_CHOICES,
+)
+from templates.models import ImportTemplate, MappingSourceKind, TemplateFieldMapping, TemplateRule, TemplateVersion
+from templates.services.templates import latest_version
+
+
+class TemplateFieldMappingSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    position = serializers.IntegerField()
+    jira_field_key = serializers.CharField()
+    jira_field_name = serializers.CharField()
+    source_kind = serializers.ChoiceField(choices=MappingSourceKind.choices)
+    config = serializers.JSONField()
+
+
+class TemplateRuleSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    position = serializers.IntegerField()
+    issue_type_id = serializers.CharField()
+    issue_type_name = serializers.CharField()
+    parent_rule_id = serializers.UUIDField(allow_null=True)
+    key_column = serializers.CharField()
+    parent_column = serializers.CharField()
+    row_filter = serializers.JSONField()
+    mappings = TemplateFieldMappingSerializer(many=True)
+
+    def to_representation(self, instance: TemplateRule):
+        mappings = list(instance.mappings.all())
+        return {
+            "id": str(instance.id),
+            "name": instance.name,
+            "position": instance.position,
+            "issue_type_id": instance.issue_type_id,
+            "issue_type_name": instance.issue_type_name,
+            "parent_rule_id": str(instance.parent_rule_id) if instance.parent_rule_id else None,
+            "key_column": instance.key_column,
+            "parent_column": instance.parent_column,
+            "row_filter": instance.row_filter or {},
+            "mappings": TemplateFieldMappingSerializer(mappings, many=True).data,
+        }
+
+
+class TemplateVersionSummarySerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    version_number = serializers.IntegerField()
+    status = serializers.CharField()
+    note = serializers.CharField()
+    based_on_version_number = serializers.IntegerField(allow_null=True)
+    created_by_id = serializers.UUIDField(allow_null=True)
+    published_by_id = serializers.UUIDField(allow_null=True)
+    published_at = serializers.DateTimeField(allow_null=True)
+    created_at = serializers.DateTimeField()
+    updated_at = serializers.DateTimeField()
+
+    def to_representation(self, instance: TemplateVersion):
+        return {
+            "id": str(instance.id),
+            "version_number": instance.version_number,
+            "status": instance.status,
+            "note": instance.note,
+            "based_on_version_number": instance.based_on_version_number,
+            "created_by_id": str(instance.created_by_id) if instance.created_by_id else None,
+            "published_by_id": str(instance.published_by_id) if instance.published_by_id else None,
+            "published_at": instance.published_at,
+            "created_at": instance.created_at,
+            "updated_at": instance.updated_at,
+        }
+
+
+class TemplateVersionSerializer(TemplateVersionSummarySerializer):
+    rules = TemplateRuleSerializer(many=True)
+
+    def to_representation(self, instance: TemplateVersion):
+        data = super().to_representation(instance)
+        data["template_id"] = str(instance.template_id)
+        data["rules"] = TemplateRuleSerializer(list(instance.rules.all()), many=True).data
+        return data
+
+
+class ImportTemplateSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    workspace_id = serializers.UUIDField()
+    name = serializers.CharField()
+    description = serializers.CharField()
+    jira_connection_id = serializers.UUIDField()
+    jira_project_key = serializers.CharField()
+    source_type = serializers.CharField()
+    source_id = serializers.UUIDField(allow_null=True)
+    is_active = serializers.BooleanField()
+    published_version_id = serializers.UUIDField(allow_null=True)
+    latest_version = TemplateVersionSummarySerializer(allow_null=True)
+    created_by_id = serializers.UUIDField(allow_null=True)
+    created_at = serializers.DateTimeField()
+    updated_at = serializers.DateTimeField()
+
+    def to_representation(self, instance: ImportTemplate):
+        current = latest_version(instance)
+        return {
+            "id": str(instance.id),
+            "workspace_id": str(instance.workspace_id),
+            "name": instance.name,
+            "description": instance.description,
+            "jira_connection_id": str(instance.jira_connection_id),
+            "jira_project_key": instance.jira_connection.project_key,
+            "source_type": instance.source_type,
+            "source_id": str(instance.source_id) if instance.source_id else None,
+            "is_active": instance.is_active,
+            "published_version_id": str(instance.published_version_id) if instance.published_version_id else None,
+            "latest_version": TemplateVersionSummarySerializer(current).data if current else None,
+            "created_by_id": str(instance.created_by_id) if instance.created_by_id else None,
+            "created_at": instance.created_at,
+            "updated_at": instance.updated_at,
+        }
+
+
+class ImportTemplateCreateSerializer(serializers.Serializer):
+    name = serializers.CharField(min_length=MIN_TEMPLATE_NAME_LENGTH, max_length=MAX_TEMPLATE_NAME_LENGTH)
+    description = serializers.CharField(
+        max_length=MAX_TEMPLATE_DESCRIPTION_LENGTH,
+        required=False,
+        allow_blank=True,
+        default="",
+    )
+    jira_connection_id = serializers.UUIDField()
+    source_type = serializers.ChoiceField(
+        choices=SOURCE_TYPE_CHOICES,
+        required=False,
+        allow_blank=True,
+        default="",
+    )
+    source_id = serializers.UUIDField(required=False, allow_null=True)
+    note = serializers.CharField(
+        max_length=MAX_VERSION_NOTE_LENGTH,
+        required=False,
+        allow_blank=True,
+        default="",
+    )
+
+    def validate_name(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Name is required.")
+        return cleaned
+
+    def validate(self, attrs):
+        source_type = attrs.get("source_type") or ""
+        source_id = attrs.get("source_id")
+        if bool(source_type) != bool(source_id):
+            raise serializers.ValidationError(
+                {"source_id": ["Provide both source_type and source_id, or neither."]},
+            )
+        attrs["source_type"] = source_type
+        return attrs
+
+
+class ImportTemplateUpdateSerializer(serializers.Serializer):
+    name = serializers.CharField(
+        min_length=MIN_TEMPLATE_NAME_LENGTH,
+        max_length=MAX_TEMPLATE_NAME_LENGTH,
+        required=False,
+    )
+    description = serializers.CharField(
+        max_length=MAX_TEMPLATE_DESCRIPTION_LENGTH,
+        required=False,
+        allow_blank=True,
+    )
+    jira_connection_id = serializers.UUIDField(required=False)
+    source_type = serializers.ChoiceField(choices=SOURCE_TYPE_CHOICES, required=False, allow_blank=True)
+    source_id = serializers.UUIDField(required=False, allow_null=True)
+
+    def validate_name(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Name is required.")
+        return cleaned
+
+    def validate(self, attrs):
+        has_type = "source_type" in attrs
+        has_id = "source_id" in attrs
+        if has_type != has_id:
+            raise serializers.ValidationError(
+                {"source_id": ["Provide both source_type and source_id, or neither."]},
+            )
+        if has_type:
+            source_type = attrs.get("source_type") or ""
+            source_id = attrs.get("source_id")
+            if bool(source_type) != bool(source_id):
+                raise serializers.ValidationError(
+                    {"source_id": ["Provide both source_type and source_id, or neither."]},
+                )
+            attrs["source_type"] = source_type
+        return attrs
+
+
+class TemplateVersionCreateSerializer(serializers.Serializer):
+    note = serializers.CharField(
+        max_length=MAX_VERSION_NOTE_LENGTH,
+        required=False,
+        allow_blank=True,
+        default="",
+    )
+    source_version_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+class TemplateVersionUpdateSerializer(serializers.Serializer):
+    note = serializers.CharField(max_length=MAX_VERSION_NOTE_LENGTH, allow_blank=True)
+
+
+class ImportTemplateCopySerializer(serializers.Serializer):
+    name = serializers.CharField(min_length=MIN_TEMPLATE_NAME_LENGTH, max_length=MAX_TEMPLATE_NAME_LENGTH)
+    description = serializers.CharField(
+        max_length=MAX_TEMPLATE_DESCRIPTION_LENGTH,
+        required=False,
+        allow_blank=True,
+    )
+    jira_connection_id = serializers.UUIDField(required=False)
+
+    def validate_name(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Name is required.")
+        return cleaned
