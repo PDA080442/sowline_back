@@ -84,6 +84,27 @@ import_job_plan_schema = extend_schema(
     responses={200: OpenApiResponse(response=PublishPlanItemSerializer(many=True)), 401: API_ERROR_401, 404: API_ERROR_404},
 )
 
+import_job_publish_schema = extend_schema(
+    tags=[IMPORTS_TAG],
+    operation_id="import_job_publish",
+    summary="Publish a dry-run plan to Jira",
+    description=(
+        "Creates a publish job from a succeeded dry-run. "
+        "Each plan item has a stable idempotency key; a second publish reuses the Jira issue "
+        "and does not create a duplicate. 429 and 5xx are retried with exponential backoff. "
+        "Rows that failed dry-run validation are skipped. Partial success is status partial."
+    ),
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, JOB_ID_PATH],
+    request=None,
+    responses={
+        202: OpenApiResponse(response=ImportJobSerializer),
+        400: API_ERROR_400,
+        401: API_ERROR_401,
+        403: API_ERROR_403,
+        404: API_ERROR_404,
+    },
+)
+
 import_job_errors_schema = extend_schema(
     tags=[IMPORTS_TAG],
     operation_id="import_job_errors",

@@ -6,6 +6,7 @@ from imports.views import (
     ImportJobErrorsView,
     ImportJobListCreateView,
     ImportJobPlanView,
+    ImportJobPublishView,
     ImportJobRowsView,
 )
 
@@ -29,6 +30,11 @@ urlpatterns = [
         "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/plan/",
         ImportJobPlanView.as_view(),
         name="import-job-plan",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/publish/",
+        ImportJobPublishView.as_view(),
+        name="import-job-publish",
     ),
     path(
         "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/errors/",
