@@ -77,7 +77,7 @@ def create_with_retry(*, base_url, email, api_token, payload) -> tuple[dict, int
     raise last_error  # pragma: no cover
 
 
-def start_publish(*, workspace_id, user: User, dry_run_job_id) -> ImportJob:
+def start_publish(*, workspace_id, user: User, dry_run_job_id, strategy: str = "upsert") -> ImportJob:
     dry_run = get_job(workspace_id=workspace_id, job_id=dry_run_job_id, user=user)
     require_editor(user=user, workspace=dry_run.workspace, action="start_publish")
     if dry_run.kind != ImportJobKind.DRY_RUN or dry_run.status != ImportJobStatus.SUCCEEDED:
@@ -98,7 +98,8 @@ def start_publish(*, workspace_id, user: User, dry_run_job_id) -> ImportJob:
         trigger=dry_run.trigger,
         triggered_by=user,
         source_job=dry_run,
-        summary={"blocked_rows": blocking},
+        strategy=strategy,
+        summary={"blocked_rows": blocking, "strategy": strategy},
     )
     _copy_plan(dry_run, job)
     log_action(
@@ -251,6 +252,24 @@ def execute_publish(job_id: str) -> None:
                 job.progress_current = index
                 job.save(update_fields=["progress_current", "updated_at"])
                 continue
+            strategy = job.strategy or "upsert"
+            if found and strategy in {"create", "skip", "ignore_conflicts"}:
+                item.status = PlanItemStatus.SKIPPED
+                item.jira_issue_key = found
+                item.last_error = "Existing issue left unchanged by the publish strategy."
+                item.save(update_fields=["status", "jira_issue_key", "last_error"])
+                skipped += 1
+                job.progress_current = index
+                job.save(update_fields=["progress_current", "updated_at"])
+                continue
+            if not found and strategy == "update":
+                item.status = PlanItemStatus.FAILED
+                item.last_error = "No existing Jira issue matches this fingerprint."
+                item.save(update_fields=["status", "last_error"])
+                failed += 1
+                job.progress_current = index
+                job.save(update_fields=["progress_current", "updated_at"])
+                continue
             if found:
                 try:
                     acquire_rate_limit(connection_id=str(connection.id))
@@ -295,11 +314,17 @@ def execute_publish(job_id: str) -> None:
                     payload=payload,
                 )
             except (JiraClientError, JiraAuthError) as exc:
-                item.status = PlanItemStatus.FAILED
-                item.attempt_count = MAX_ATTEMPTS if _retryable(exc) else 1
-                item.last_error = str(exc)[:2000]
-                item.save(update_fields=["status", "attempt_count", "last_error"])
-                failed += 1
+                if getattr(exc, "status_code", None) == 409 and strategy == "ignore_conflicts":
+                    item.status = PlanItemStatus.SKIPPED
+                    item.last_error = "Conflict ignored."
+                    item.save(update_fields=["status", "last_error"])
+                    skipped += 1
+                else:
+                    item.status = PlanItemStatus.FAILED
+                    item.attempt_count = MAX_ATTEMPTS if _retryable(exc) else 1
+                    item.last_error = str(exc)[:2000]
+                    item.save(update_fields=["status", "attempt_count", "last_error"])
+                    failed += 1
             else:
                 with transaction.atomic():
                     IssueBinding.objects.create(

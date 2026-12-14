@@ -27,6 +27,14 @@ class ImportJobStatus(models.TextChoices):
     CANCELLED = "cancelled", "Cancelled"
 
 
+class PublishStrategy(models.TextChoices):
+    CREATE = "create", "Create"
+    UPDATE = "update", "Update"
+    SKIP = "skip", "Skip existing"
+    UPSERT = "upsert", "Upsert"
+    IGNORE_CONFLICTS = "ignore_conflicts", "Ignore conflicts"
+
+
 class ImportJobTrigger(models.TextChoices):
     MANUAL = "manual", "Manual"
     SCHEDULE = "schedule", "Schedule"
@@ -80,6 +88,11 @@ class ImportJob(models.Model):
         related_name="import_jobs",
     )
     kind = models.CharField(max_length=16, choices=ImportJobKind.choices)
+    strategy = models.CharField(
+        max_length=32,
+        choices=PublishStrategy.choices,
+        default=PublishStrategy.UPSERT,
+    )
     status = models.CharField(
         max_length=16,
         choices=ImportJobStatus.choices,

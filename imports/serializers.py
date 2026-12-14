@@ -4,6 +4,14 @@ from rest_framework import serializers
 from imports.models import ImportJob, ImportJobKind, ImportRow, ImportValidationError, PublishPlanItem
 
 
+class PublishRequestSerializer(serializers.Serializer):
+    strategy = serializers.ChoiceField(
+        choices=["create", "update", "skip", "upsert", "ignore_conflicts"],
+        required=False,
+        default="upsert",
+    )
+
+
 class ImportJobCreateSerializer(serializers.Serializer):
     template_id = serializers.UUIDField()
     version_id = serializers.UUIDField(required=False, allow_null=True)
@@ -44,6 +52,7 @@ class ImportJobSerializer(serializers.Serializer):
             "template_version_id": str(instance.template_version_id),
             "snapshot_id": str(instance.snapshot_id),
             "kind": instance.kind,
+            "strategy": instance.strategy,
             "status": instance.status,
             "stage": instance.stage,
             "trigger": instance.trigger,

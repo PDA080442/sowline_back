@@ -16,6 +16,7 @@ from imports.openapi import (
 )
 from imports.serializers import (
     ImportJobCreateSerializer,
+    PublishRequestSerializer,
     ImportJobSerializer,
     ImportRowSerializer,
     ImportValidationErrorSerializer,
@@ -95,9 +96,12 @@ class ImportJobPublishView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, workspace_id, pk):
+        body = PublishRequestSerializer(data=request.data or {})
+        body.is_valid(raise_exception=True)
         job = publish_service.start_publish(
             workspace_id=workspace_id,
             user=request.user,
             dry_run_job_id=pk,
+            strategy=body.validated_data.get("strategy") or "upsert",
         )
         return Response(ImportJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
