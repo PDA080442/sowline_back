@@ -7,6 +7,7 @@ def test_deploy_jobs_are_manual_placeholders():
 
     assert "workflow_dispatch" in text
     assert "python -m pytest -q" in text
+    assert "python manage.py check_migrations" in text
     assert "docker build -t sowline-back:ci ." in text
     assert "github.event.inputs.deploy == 'true'" in text
     assert "This job does not call an external host." in text
