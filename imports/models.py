@@ -94,6 +94,7 @@ class ImportJob(models.Model):
         default=PublishStrategy.UPSERT,
     )
     sandbox_project_key = models.CharField(max_length=64, blank=True, default="")
+    block_duplicates = models.BooleanField(default=False)
     status = models.CharField(
         max_length=16,
         choices=ImportJobStatus.choices,
@@ -220,6 +221,7 @@ class PublishPlanItem(models.Model):
     last_error = models.CharField(max_length=MAX_ERROR_MESSAGE_LENGTH, blank=True, default="")
     link_status = models.CharField(max_length=16, blank=True, default="")
     link_error = models.CharField(max_length=MAX_ERROR_MESSAGE_LENGTH, blank=True, default="")
+    duplicate_keys = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["sort_order"]

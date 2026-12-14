@@ -10,3 +10,4 @@ def _allow_jira_permissions(monkeypatch):
     )
     monkeypatch.setattr("imports.services.publish.acquire_rate_limit", lambda **kwargs: None)
     monkeypatch.setattr("imports.services.publish.search_by_fingerprint", lambda **kwargs: None)
+    monkeypatch.setattr("imports.services.duplicates.search_possible_duplicates", lambda **kwargs: [])

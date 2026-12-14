@@ -5,6 +5,7 @@ from imports.views import (
     ImportJobCancelView,
     PublishWindowListCreateView,
     ImportJobDetailView,
+    ImportJobDuplicatesView,
     ImportScheduleListCreateView,
     ImportJobDiffView,
     ImportJobErrorsView,
@@ -56,6 +57,11 @@ urlpatterns = [
         "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/plan/",
         ImportJobPlanView.as_view(),
         name="import-job-plan",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/duplicates/",
+        ImportJobDuplicatesView.as_view(),
+        name="import-job-duplicates",
     ),
     path(
         "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/diff/",
