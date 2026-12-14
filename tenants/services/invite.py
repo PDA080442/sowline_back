@@ -76,6 +76,19 @@ def create_invite(*, workspace: Workspace, user: User, email: str, role: str) ->
         expires_at=invite_expires_at(),
     )
     send_workspace_invite_email.delay(str(invite.id), raw_token)
+    invitee = User.objects.filter(email=email).first()
+    if invitee is not None:
+        from notifications.services import notify
+
+        notify(
+            user=invitee,
+            workspace=workspace,
+            kind="workspace.invite",
+            title=f"Invitation to {workspace.name}",
+            body=f"You were invited to {workspace.name} as {role}.",
+            payload={"invite_id": str(invite.id), "role": role, "workspace_name": workspace.name},
+            send_email=False,
+        )
 
     log_action(
         action="invite.create",
