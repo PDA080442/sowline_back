@@ -261,3 +261,46 @@ class IssueBinding(models.Model):
 
     def __str__(self) -> str:
         return f"{self.idempotency_key} -> {self.jira_issue_key}"
+
+
+class ScheduleTrigger(models.TextChoices):
+    INTERVAL = "interval", "Interval"
+    SOURCE_UPDATE = "source_update", "Source update"
+
+
+class ImportSchedule(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey("tenants.Workspace", on_delete=models.CASCADE, related_name="import_schedules")
+    template = models.ForeignKey(
+        "import_templates.ImportTemplate",
+        on_delete=models.CASCADE,
+        related_name="import_schedules",
+    )
+    trigger = models.CharField(max_length=32, choices=ScheduleTrigger.choices)
+    interval_minutes = models.PositiveIntegerField(default=60)
+    run_publish = models.BooleanField(default=False)
+    strategy = models.CharField(max_length=32, default="upsert")
+    enabled = models.BooleanField(default=True)
+    next_run_at = models.DateTimeField(null=True, blank=True)
+    last_job = models.ForeignKey(
+        "imports.ImportJob",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="triggered_by_schedules",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="import_schedules",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.trigger} {self.template_id}"
