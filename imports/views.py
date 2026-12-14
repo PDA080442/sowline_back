@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 from imports.models import ImportValidationError, PublishPlanItem
 from imports.openapi import (
     import_job_detail_schema,
+    import_job_diff_schema,
     import_job_errors_schema,
     import_job_list_create_schema,
     import_job_plan_schema,
@@ -16,12 +17,14 @@ from imports.openapi import (
 )
 from imports.serializers import (
     ImportJobCreateSerializer,
+    PublishDiffSerializer,
     PublishRequestSerializer,
     ImportJobSerializer,
     ImportRowSerializer,
     ImportValidationErrorSerializer,
     PublishPlanItemSerializer,
 )
+from imports.services import diff as diff_service
 from imports.services import dry_run as dry_run_service
 from imports.services import publish as publish_service
 
@@ -89,6 +92,15 @@ class ImportJobErrorsView(APIView):
         job = dry_run_service.get_job(workspace_id=workspace_id, job_id=pk, user=request.user)
         errors = ImportValidationError.objects.filter(job=job).select_related("row")
         return Response(ImportValidationErrorSerializer(errors, many=True).data)
+
+
+@extend_schema_view(get=import_job_diff_schema)
+class ImportJobDiffView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id, pk):
+        report = diff_service.build_diff(workspace_id=workspace_id, job_id=pk, user=request.user)
+        return Response(PublishDiffSerializer(report).data)
 
 
 @extend_schema_view(post=import_job_publish_schema)

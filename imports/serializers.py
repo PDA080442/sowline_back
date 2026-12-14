@@ -4,6 +4,26 @@ from rest_framework import serializers
 from imports.models import ImportJob, ImportJobKind, ImportRow, ImportValidationError, PublishPlanItem
 
 
+class PublishDiffItemSerializer(serializers.Serializer):
+    plan_item_id = serializers.UUIDField()
+    local_key = serializers.CharField(allow_blank=True)
+    action = serializers.CharField()
+    jira_issue_key = serializers.CharField(allow_blank=True)
+    link_requests = serializers.IntegerField()
+
+
+class PublishDiffSerializer(serializers.Serializer):
+    job_id = serializers.UUIDField()
+    snapshot_id = serializers.UUIDField()
+    creates = serializers.IntegerField()
+    updates = serializers.IntegerField()
+    skips = serializers.IntegerField()
+    link_requests = serializers.IntegerField()
+    estimated_requests = serializers.IntegerField()
+    estimated_seconds = serializers.FloatField()
+    items = PublishDiffItemSerializer(many=True)
+
+
 class PublishRequestSerializer(serializers.Serializer):
     strategy = serializers.ChoiceField(
         choices=["create", "update", "skip", "upsert", "ignore_conflicts"],
