@@ -1,7 +1,10 @@
 .env
 .cursor
 dp
-docs/
+docs/*
+!docs/adr/
+!docs/adr/**
+!docs/api-contract.md
 
 # Python
 __pycache__/
