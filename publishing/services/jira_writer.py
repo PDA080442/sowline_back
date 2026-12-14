@@ -25,6 +25,29 @@ def fetch_my_permissions(*, base_url: str, email: str, api_token: str, project_k
     }
 
 
+def search_by_fingerprint(
+    *,
+    base_url: str,
+    email: str,
+    api_token: str,
+    project_key: str,
+    fingerprint: str,
+) -> str | None:
+    """Find an issue already tagged with this import fingerprint. Tests mock this."""
+    label = f"sowline-{fingerprint[:16]}"
+    url = f"{base_url.rstrip('/')}/rest/api/3/search/jql"
+    jql = f'project = "{project_key}" AND labels = "{label}"'
+    with httpx.Client(timeout=15.0) as client:
+        response = client.post(url, auth=(email, api_token), json={"jql": jql, "maxResults": 1, "fields": ["key"]})
+    if response.status_code == 429:
+        raise JiraClientError("Jira rate limit exceeded.", 429)
+    _handle_response(response)
+    issues = response.json().get("issues") or []
+    if not issues:
+        return None
+    return str(issues[0].get("key") or "") or None
+
+
 def post_issue(*, base_url: str, email: str, api_token: str, payload: dict[str, Any]) -> dict:
     """POST /rest/api/3/issue. Callers retry 429 and 5xx."""
     url = f"{base_url.rstrip('/')}/rest/api/3/issue"

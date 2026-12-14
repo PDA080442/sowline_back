@@ -9,3 +9,4 @@ def _allow_jira_permissions(monkeypatch):
         lambda **kwargs: {"CREATE_ISSUES": True, "EDIT_ISSUES": True},
     )
     monkeypatch.setattr("imports.services.publish.acquire_rate_limit", lambda **kwargs: None)
+    monkeypatch.setattr("imports.services.publish.search_by_fingerprint", lambda **kwargs: None)

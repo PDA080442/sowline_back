@@ -30,6 +30,7 @@ from publishing.services.jira_writer import (
     fetch_my_permissions,
     post_issue,
     put_issue,
+    search_by_fingerprint,
 )
 from publishing.services.rate_limit import acquire as acquire_rate_limit
 
@@ -226,6 +227,65 @@ def execute_publish(job_id: str) -> None:
                 issue_type_id=item.issue_type_id,
                 fields=item.fields or {},
             )
+            label = f"sowline-{item.idempotency_key[:16]}"
+            labels = payload["fields"].get("labels")
+            if isinstance(labels, list):
+                if label not in labels:
+                    labels.append(label)
+            else:
+                payload["fields"]["labels"] = [label]
+            try:
+                acquire_rate_limit(connection_id=str(connection.id))
+                found = search_by_fingerprint(
+                    base_url=connection.base_url,
+                    email=connection.email,
+                    api_token=token,
+                    project_key=project_key,
+                    fingerprint=item.idempotency_key,
+                )
+            except (JiraClientError, JiraAuthError) as exc:
+                item.status = PlanItemStatus.FAILED
+                item.last_error = str(exc)[:2000]
+                item.save(update_fields=["status", "last_error"])
+                failed += 1
+                job.progress_current = index
+                job.save(update_fields=["progress_current", "updated_at"])
+                continue
+            if found:
+                try:
+                    acquire_rate_limit(connection_id=str(connection.id))
+                    call_with_retry(
+                        lambda issue_key=found, body=payload: put_issue(
+                            base_url=connection.base_url,
+                            email=connection.email,
+                            api_token=token,
+                            issue_key=issue_key,
+                            fields=body["fields"],
+                        ),
+                    )
+                except (JiraClientError, JiraAuthError) as exc:
+                    item.status = PlanItemStatus.FAILED
+                    item.last_error = str(exc)[:2000]
+                    item.save(update_fields=["status", "last_error"])
+                    failed += 1
+                else:
+                    IssueBinding.objects.get_or_create(
+                        connection=connection,
+                        idempotency_key=item.idempotency_key,
+                        defaults={
+                            "workspace": job.workspace,
+                            "jira_issue_key": found,
+                            "jira_issue_id": "",
+                        },
+                    )
+                    item.jira_issue_key = found
+                    item.status = PlanItemStatus.UPDATED
+                    item.attempt_count = 1
+                    item.save(update_fields=["jira_issue_key", "status", "attempt_count", "last_error"])
+                    created += 1
+                job.progress_current = index
+                job.save(update_fields=["progress_current", "updated_at"])
+                continue
             try:
                 acquire_rate_limit(connection_id=str(connection.id))
                 result, attempts = create_with_retry(
