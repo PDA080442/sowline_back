@@ -10,7 +10,11 @@ from templates.views import (
     ImportTemplateCopyView,
     ImportTemplateDeactivateView,
     ImportTemplateDetailView,
+    ImportTemplateForkView,
     ImportTemplateListCreateView,
+    ImportTemplateShareView,
+    ImportTemplateUnshareView,
+    TemplateLibraryListView,
     TemplateVersionArchiveView,
     TemplateVersionCommentListCreateView,
     TemplateVersionCoverageView,
@@ -52,6 +56,11 @@ urlpatterns = [
         name="lookup-table-deactivate",
     ),
     path(
+        "workspaces/<uuid:workspace_id>/template-library/",
+        TemplateLibraryListView.as_view(),
+        name="import-template-library",
+    ),
+    path(
         "workspaces/<uuid:workspace_id>/import-templates/",
         ImportTemplateListCreateView.as_view(),
         name="import-template-list-create",
@@ -65,6 +74,21 @@ urlpatterns = [
         "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/deactivate/",
         ImportTemplateDeactivateView.as_view(),
         name="import-template-deactivate",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/share/",
+        ImportTemplateShareView.as_view(),
+        name="import-template-share",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/unshare/",
+        ImportTemplateUnshareView.as_view(),
+        name="import-template-unshare",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/fork/",
+        ImportTemplateForkView.as_view(),
+        name="import-template-fork",
     ),
     path(
         "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/copy/",

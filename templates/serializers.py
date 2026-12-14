@@ -105,6 +105,13 @@ class ImportTemplateSerializer(serializers.Serializer):
     source_id = serializers.UUIDField(allow_null=True)
     is_active = serializers.BooleanField()
     published_version_id = serializers.UUIDField(allow_null=True)
+    library_status = serializers.CharField()
+    is_featured = serializers.BooleanField()
+    is_recommended = serializers.BooleanField()
+    forked_from_id = serializers.UUIDField(allow_null=True)
+    forked_from_version_id = serializers.UUIDField(allow_null=True)
+    last_validated_at = serializers.DateTimeField(allow_null=True)
+    compatibility_status = serializers.CharField()
     latest_version = TemplateVersionSummarySerializer(allow_null=True)
     created_by_id = serializers.UUIDField(allow_null=True)
     created_at = serializers.DateTimeField()
@@ -123,6 +130,15 @@ class ImportTemplateSerializer(serializers.Serializer):
             "source_id": str(instance.source_id) if instance.source_id else None,
             "is_active": instance.is_active,
             "published_version_id": str(instance.published_version_id) if instance.published_version_id else None,
+            "library_status": instance.library_status,
+            "is_featured": instance.is_featured,
+            "is_recommended": instance.is_recommended,
+            "forked_from_id": str(instance.forked_from_id) if instance.forked_from_id else None,
+            "forked_from_version_id": (
+                str(instance.forked_from_version_id) if instance.forked_from_version_id else None
+            ),
+            "last_validated_at": instance.last_validated_at,
+            "compatibility_status": instance.compatibility_status,
             "latest_version": TemplateVersionSummarySerializer(current).data if current else None,
             "created_by_id": str(instance.created_by_id) if instance.created_by_id else None,
             "created_at": instance.created_at,
@@ -346,6 +362,11 @@ class FieldCoverageSerializer(serializers.Serializer):
     issue_types = CoverageIssueTypeSerializer(many=True)
     high_risk = CoverageRiskSerializer(many=True)
     unused_mappings = CoverageUnusedSerializer(many=True)
+
+
+class TemplateShareSerializer(serializers.Serializer):
+    featured = serializers.BooleanField(required=False, default=False)
+    recommended = serializers.BooleanField(required=False, default=False)
 
 
 class PreviewRowRequestSerializer(serializers.Serializer):

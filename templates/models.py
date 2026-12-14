@@ -31,6 +31,17 @@ class ReviewDecision(models.TextChoices):
     REJECTED = "rejected", "Rejected"
 
 
+class LibraryStatus(models.TextChoices):
+    PRIVATE = "private", "Private"
+    SHARED = "shared", "Shared"
+
+
+class CompatibilityStatus(models.TextChoices):
+    UNKNOWN = "unknown", "Unknown"
+    COMPATIBLE = "compatible", "Compatible"
+    INCOMPATIBLE = "incompatible", "Incompatible"
+
+
 class MappingSourceKind(models.TextChoices):
     COLUMN = "column", "Column"
     CONSTANT = "constant", "Constant"
@@ -75,6 +86,33 @@ class ImportTemplate(models.Model):
         null=True,
         blank=True,
         related_name="+",
+    )
+    library_status = models.CharField(
+        max_length=16,
+        choices=LibraryStatus.choices,
+        default=LibraryStatus.PRIVATE,
+    )
+    is_featured = models.BooleanField(default=False)
+    is_recommended = models.BooleanField(default=False)
+    forked_from = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="forks",
+    )
+    forked_from_version = models.ForeignKey(
+        "TemplateVersion",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="forked_templates",
+    )
+    last_validated_at = models.DateTimeField(null=True, blank=True)
+    compatibility_status = models.CharField(
+        max_length=16,
+        choices=CompatibilityStatus.choices,
+        default=CompatibilityStatus.UNKNOWN,
     )
     is_active = models.BooleanField(default=True)
     created_by = models.ForeignKey(

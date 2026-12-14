@@ -25,6 +25,7 @@ from templates.serializers import (
     ImportTemplateSerializer,
     ImportTemplateUpdateSerializer,
     RulesReplaceSerializer,
+    TemplateShareSerializer,
     TemplateValidationSerializer,
     TemplateVersionCreateSerializer,
     TemplateVersionSerializer,
@@ -299,6 +300,48 @@ version_update_schema = extend_schema(
         400: API_ERROR_400,
         **_AUTH_ERRORS,
     },
+)
+
+template_share_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="import_template_share",
+    summary="Publish template into the workspace library",
+    description="Requires a published version. Featured and recommended flags are admin-only.",
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH],
+    request=TemplateShareSerializer,
+    responses={200: OpenApiResponse(response=ImportTemplateSerializer), 400: API_ERROR_400, **_AUTH_ERRORS},
+)
+
+template_unshare_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="import_template_unshare",
+    summary="Remove template from the workspace library",
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH],
+    request=None,
+    responses={200: OpenApiResponse(response=ImportTemplateSerializer), **_AUTH_ERRORS},
+)
+
+template_library_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="import_template_library",
+    summary="List shared templates",
+    parameters=[
+        TRACE_ID_HEADER,
+        WORKSPACE_ID_PATH,
+        OpenApiParameter(name="q", type=str, location=OpenApiParameter.QUERY, required=False),
+        OpenApiParameter(name="project_key", type=str, location=OpenApiParameter.QUERY, required=False),
+    ],
+    responses={200: OpenApiResponse(response=ImportTemplateSerializer(many=True)), 401: API_ERROR_401, 404: API_ERROR_404},
+)
+
+template_fork_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="import_template_fork",
+    summary="Fork a shared template",
+    description="Creates a private draft copy and keeps forked_from pointing at the shared template.",
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH],
+    request=ImportTemplateCopySerializer,
+    responses={201: OpenApiResponse(response=ImportTemplateSerializer), 400: API_ERROR_400, **_AUTH_ERRORS},
 )
 
 version_coverage_schema = extend_schema(
