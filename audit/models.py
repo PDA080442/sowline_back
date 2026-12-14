@@ -7,6 +7,13 @@ from django.db import models
 class AuditLog(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     trace_id = models.CharField(max_length=64, db_index=True)
+    workspace = models.ForeignKey(
+        "tenants.Workspace",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="audit_logs",
+    )
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
