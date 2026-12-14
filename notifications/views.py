@@ -3,6 +3,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from notifications.preferences import read_preferences, save_preferences
 from notifications.services import mark_read, unread_for
 
 
@@ -24,6 +25,16 @@ class NotificationListView(APIView):
 
     def get(self, request):
         return Response([_payload(note) for note in unread_for(user=request.user)])
+
+
+class NotificationPreferenceView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(read_preferences(request.user))
+
+    def put(self, request):
+        return Response(save_preferences(request.user, request.data))
 
 
 class NotificationReadView(APIView):
