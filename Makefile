@@ -40,7 +40,7 @@ logs:
 	docker compose logs -f
 
 logs-backend:
-	docker compose logs -f django celery
+	docker compose logs -f django celery celery-beat
 
 logs-db:
 	docker compose logs -f db
