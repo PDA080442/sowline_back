@@ -312,6 +312,42 @@ class ImportTemplateCopySerializer(serializers.Serializer):
         return cleaned
 
 
+class CoverageRequiredFieldSerializer(serializers.Serializer):
+    key = serializers.CharField()
+    mapped = serializers.BooleanField()
+    empty_count = serializers.IntegerField()
+    filled_count = serializers.IntegerField()
+
+
+class CoverageIssueTypeSerializer(serializers.Serializer):
+    rule_id = serializers.UUIDField()
+    name = serializers.CharField()
+    issue_type_id = serializers.CharField(allow_blank=True)
+    matched_rows = serializers.IntegerField()
+    required_fields = CoverageRequiredFieldSerializer(many=True)
+
+
+class CoverageRiskSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    message = serializers.CharField()
+    rule_id = serializers.UUIDField(allow_null=True)
+    field = serializers.CharField(allow_null=True, required=False)
+
+
+class CoverageUnusedSerializer(serializers.Serializer):
+    rule_id = serializers.UUIDField()
+    jira_field_key = serializers.CharField()
+
+
+class FieldCoverageSerializer(serializers.Serializer):
+    version_id = serializers.UUIDField()
+    mode = serializers.CharField()
+    row_count = serializers.IntegerField()
+    issue_types = CoverageIssueTypeSerializer(many=True)
+    high_risk = CoverageRiskSerializer(many=True)
+    unused_mappings = CoverageUnusedSerializer(many=True)
+
+
 class PreviewRowRequestSerializer(serializers.Serializer):
     row = serializers.DictField()
     rule_id = serializers.UUIDField(required=False, allow_null=True)

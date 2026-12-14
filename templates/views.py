@@ -21,6 +21,7 @@ from templates.openapi import (
     version_archive_schema,
     version_comments_schema,
     version_compare_schema,
+    version_coverage_schema,
     version_preview_schema,
     version_publish_schema,
     version_review_schema,
@@ -36,6 +37,7 @@ from templates.serializers import (
     LookupTableUpdateSerializer,
     LookupTableWriteSerializer,
     ImportTemplateCopySerializer,
+    FieldCoverageSerializer,
     PreviewRowRequestSerializer,
     PreviewRowResponseSerializer,
     ReviewCommentSerializer,
@@ -54,6 +56,7 @@ from templates.serializers import (
 )
 from templates.services import lookups as lookup_service
 from templates.services import review as review_service
+from templates.services.coverage import field_coverage
 from templates.services.preview import preview_row
 from templates.services import mapping as mapping_service
 from templates.services.hints import issue_type_field_hints
@@ -364,6 +367,17 @@ class LookupTableDeactivateView(APIView):
         table = lookup_service.get_lookup_table(workspace_id=workspace_id, table_id=pk, user=request.user)
         table = lookup_service.deactivate_lookup_table(table=table, user=request.user)
         return Response(LookupTableSerializer(table).data)
+
+
+@extend_schema_view(get=version_coverage_schema)
+class TemplateVersionCoverageView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id, pk, version_id):
+        template = template_service.get_template(workspace_id=workspace_id, template_id=pk, user=request.user)
+        version = template_service.get_version(template=template, version_id=version_id, user=request.user)
+        report = field_coverage(version=version, user=request.user)
+        return Response(FieldCoverageSerializer(report).data)
 
 
 @extend_schema_view(post=version_preview_schema)
