@@ -22,6 +22,7 @@ from imports.models import (
 )
 from imports.services.access import require_editor, require_member
 from imports.services.dry_run import get_job
+from imports.services.windows import assert_publish_allowed, rate_budget
 from sources.services.snapshots import get_active_snapshot
 from jira.services.crypto import decrypt_secret
 from jira.services.jira_client import JiraAuthError, JiraClientError
@@ -53,6 +54,11 @@ def _retryable(exc: Exception) -> bool:
     if isinstance(exc, JiraClientError):
         return exc.status_code == 429 or exc.status_code >= 500
     return False
+
+
+def _budget(connection):
+    limit, window = rate_budget(connection)
+    acquire_rate_limit(connection_id=str(connection.id), limit=limit, window=window)
 
 
 def create_with_retry(*, base_url, email, api_token, payload) -> tuple[dict, int]:
@@ -88,6 +94,7 @@ def start_publish(
 ) -> ImportJob:
     dry_run = get_job(workspace_id=workspace_id, job_id=dry_run_job_id, user=user)
     require_editor(user=user, workspace=dry_run.workspace, action="start_publish")
+    assert_publish_allowed(workspace=dry_run.workspace, connection=dry_run.template.jira_connection)
     if dry_run.kind != ImportJobKind.DRY_RUN or dry_run.status != ImportJobStatus.SUCCEEDED:
         raise ApiError(
             detail="Publish requires a succeeded dry-run job.",
@@ -327,7 +334,7 @@ def execute_publish(job_id: str) -> None:
             else:
                 payload["fields"]["labels"] = [label]
             try:
-                acquire_rate_limit(connection_id=str(connection.id))
+                _budget(connection)
                 found = search_by_fingerprint(
                     base_url=connection.base_url,
                     email=connection.email,
@@ -363,7 +370,7 @@ def execute_publish(job_id: str) -> None:
                 continue
             if found:
                 try:
-                    acquire_rate_limit(connection_id=str(connection.id))
+                    _budget(connection)
                     call_with_retry(
                         lambda issue_key=found, body=payload: put_issue(
                             base_url=connection.base_url,
@@ -397,7 +404,7 @@ def execute_publish(job_id: str) -> None:
                 job.save(update_fields=["progress_current", "updated_at"])
                 continue
             try:
-                acquire_rate_limit(connection_id=str(connection.id))
+                _budget(connection)
                 result, attempts = create_with_retry(
                     base_url=connection.base_url,
                     email=connection.email,
@@ -481,7 +488,7 @@ def _apply_links(job: ImportJob, connection, token: str) -> None:
         sprint_id = str((item.fields or {}).get("sprint") or "")
         try:
             if fields:
-                acquire_rate_limit(connection_id=str(connection.id))
+                _budget(connection)
                 call_with_retry(
                     lambda: put_issue(
                         base_url=connection.base_url,
@@ -492,7 +499,7 @@ def _apply_links(job: ImportJob, connection, token: str) -> None:
                     ),
                 )
             if sprint_id:
-                acquire_rate_limit(connection_id=str(connection.id))
+                _budget(connection)
                 call_with_retry(
                     lambda: add_issues_to_sprint(
                         base_url=connection.base_url,
