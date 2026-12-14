@@ -402,7 +402,7 @@ def update_draft_version(*, version: TemplateVersion, user: User, note: str) -> 
 
 
 @transaction.atomic
-def publish_version(*, version: TemplateVersion, user: User) -> TemplateVersion:
+def publish_version(*, version: TemplateVersion, user: User, confirm_migration: bool = False) -> TemplateVersion:
     template = version.template
     require_editor(user=user, workspace=template.workspace, action="publish_version")
     if not template.is_active:
@@ -435,8 +435,10 @@ def publish_version(*, version: TemplateVersion, user: User) -> TemplateVersion:
             field_errors={"rules": [item["message"] for item in report["issues"] if item["severity"] == "error"]},
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+    from templates.services.migration import ensure_migration_confirmed
     from templates.services.review import capture_snapshots
 
+    ensure_migration_confirmed(template=template, confirm=confirm_migration)
     capture_snapshots(version)
     version.status = TemplateVersionStatus.PUBLISHED
     version.published_at = timezone.now()
@@ -448,6 +450,7 @@ def publish_version(*, version: TemplateVersion, user: User) -> TemplateVersion:
             "published_by",
             "rules_snapshot",
             "settings_snapshot",
+            "metadata_snapshot",
             "updated_at",
         ],
     )
