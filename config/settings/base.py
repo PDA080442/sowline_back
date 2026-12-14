@@ -112,6 +112,20 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+SOURCE_FILE_MAX_SIZE_BYTES = env.int("SOURCE_FILE_MAX_SIZE_BYTES", default=10 * 1024 * 1024)
+SOURCE_FILE_PREVIEW_ROWS = env.int("SOURCE_FILE_PREVIEW_ROWS", default=20)
+SOURCE_SNAPSHOT_MAX_ROWS = env.int("SOURCE_SNAPSHOT_MAX_ROWS", default=50_000)
+SOURCE_SNAPSHOT_RETENTION_COUNT = env.int("SOURCE_SNAPSHOT_RETENTION_COUNT", default=10)
+SOURCE_SNAPSHOT_RETENTION_DAYS = env.int("SOURCE_SNAPSHOT_RETENTION_DAYS", default=30)
+FILE_UPLOAD_MAX_MEMORY_SIZE = max(SOURCE_FILE_MAX_SIZE_BYTES, 2621440)
+DATA_UPLOAD_MAX_MEMORY_SIZE = max(SOURCE_FILE_MAX_SIZE_BYTES, 2621440)
+
+GOOGLE_SERVICE_ACCOUNT_FILE = env("GOOGLE_SERVICE_ACCOUNT_FILE", default="")
+GOOGLE_SERVICE_ACCOUNT_JSON = env("GOOGLE_SERVICE_ACCOUNT_JSON", default="")
+GOOGLE_SHEETS_SCOPES = [
+    "https://www.googleapis.com/auth/spreadsheets.readonly",
+]
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "accounts.User"
@@ -173,6 +187,20 @@ SPECTACULAR_SETTINGS = {
             "description": (
                 "Editable onboarding/help content stored in DB and fetched by the "
                 "frontend (e.g. Jira connection setup instructions)."
+            ),
+        },
+        {
+            "name": "Source Files",
+            "description": (
+                "Excel/CSV file uploads per workspace. Upload returns immediately; "
+                "parsing runs in Celery and exposes sheets, columns, and preview rows."
+            ),
+        },
+        {
+            "name": "Google Sheet Sources",
+            "description": (
+                "Google Sheets connected by URL or spreadsheet ID. Snapshot refresh runs "
+                "in Celery via global service account; exposes tabs, columns, preview rows."
             ),
         },
     ],
