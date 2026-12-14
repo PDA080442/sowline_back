@@ -415,6 +415,16 @@ def publish_version(*, version: TemplateVersion, user: User) -> TemplateVersion:
             code="VERSION_NOT_EDITABLE",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+    from templates.services.validation import validate_template_version
+
+    report = validate_template_version(version=version)
+    if not report["valid"]:
+        raise ApiError(
+            detail="Template version failed validation.",
+            code="TEMPLATE_INVALID",
+            field_errors={"rules": [item["message"] for item in report["issues"] if item["severity"] == "error"]},
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
     version.status = TemplateVersionStatus.PUBLISHED
     version.published_at = timezone.now()
     version.published_by = user

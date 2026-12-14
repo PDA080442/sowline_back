@@ -13,6 +13,8 @@ from templates.serializers import (
     ImportTemplateCreateSerializer,
     ImportTemplateSerializer,
     ImportTemplateUpdateSerializer,
+    RulesReplaceSerializer,
+    TemplateValidationSerializer,
     TemplateVersionCreateSerializer,
     TemplateVersionSerializer,
     TemplateVersionSummarySerializer,
@@ -281,13 +283,50 @@ version_update_schema = extend_schema(
     },
 )
 
+version_rules_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="import_template_version_replace_rules",
+    summary="Replace draft rules and field mappings",
+    description=(
+        "Replaces every rule on a draft version. "
+        "source_kind is one of column, constant, concat, lookup, fallback, default, enum_mapping. "
+        "Parent links use parent_client_key. Published versions return 400 VERSION_NOT_EDITABLE."
+    ),
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH, VERSION_ID_PATH],
+    request=RulesReplaceSerializer,
+    responses={
+        200: OpenApiResponse(response=TemplateVersionSerializer, examples=[version_example]),
+        400: API_ERROR_400,
+        **_AUTH_ERRORS,
+    },
+)
+
+version_validate_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="import_template_version_validate",
+    summary="Validate template version",
+    description=(
+        "Checks issue types, parent hierarchy, required Jira fields and unsupported field types "
+        "against cached project metadata. errors block publish and dry-run; warnings do not. "
+        "Returns 200 even when the template is invalid."
+    ),
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH, VERSION_ID_PATH],
+    request=None,
+    responses={
+        200: OpenApiResponse(response=TemplateValidationSerializer),
+        401: API_ERROR_401,
+        404: API_ERROR_404,
+    },
+)
+
 version_publish_schema = extend_schema(
     tags=[IMPORT_TEMPLATES_TAG],
     operation_id="import_template_version_publish",
     summary="Publish draft version",
     description=(
         "Marks the draft as published and points the template at it. "
-        "Older published versions remain in history."
+        "Older published versions remain in history. "
+        "Returns 400 TEMPLATE_INVALID when validation reports errors."
     ),
     parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH, VERSION_ID_PATH],
     request=None,

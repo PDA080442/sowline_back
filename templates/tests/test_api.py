@@ -7,7 +7,7 @@ from accounts.tests.factories import ActiveUserFactory
 from audit.models import AuditLog
 from jira.tests.factories import create_jira_connection
 from templates.models import TemplateVersionStatus
-from templates.tests.factories import add_rule, create_template_with_draft
+from templates.tests.factories import add_rule, create_template_with_draft, make_version_publishable
 from tenants.models import WorkspaceMembership, WorkspaceRole
 from tenants.tests.factories import create_workspace_with_owner
 
@@ -102,6 +102,7 @@ def test_publish_and_version_history(editor_client):
     client, user = editor_client
     workspace = create_workspace_with_owner(user=user)
     template, version = create_template_with_draft(user=user, workspace=workspace)
+    make_version_publishable(template, version)
     publish = client.post(f"{_versions_url(workspace.id, template.id)}{version.id}/publish/")
     assert publish.status_code == status.HTTP_200_OK
     assert publish.data["status"] == TemplateVersionStatus.PUBLISHED
@@ -132,6 +133,7 @@ def test_published_version_note_cannot_change(editor_client):
     client, user = editor_client
     workspace = create_workspace_with_owner(user=user)
     template, version = create_template_with_draft(user=user, workspace=workspace)
+    make_version_publishable(template, version)
     client.post(f"{_versions_url(workspace.id, template.id)}{version.id}/publish/")
     response = client.patch(
         f"{_versions_url(workspace.id, template.id)}{version.id}/",
@@ -145,6 +147,7 @@ def test_connection_locked_after_publish(editor_client):
     client, user = editor_client
     workspace = create_workspace_with_owner(user=user)
     template, version = create_template_with_draft(user=user, workspace=workspace)
+    make_version_publishable(template, version)
     other = create_jira_connection(workspace=workspace, user=user, name="Other Jira")
     client.post(f"{_versions_url(workspace.id, template.id)}{version.id}/publish/")
     response = client.patch(
@@ -169,6 +172,7 @@ def test_copy_clones_rules_into_draft(editor_client):
         parent=parent,
         parent_column="Epic Key",
     )
+    make_version_publishable(template, version)
     client.post(f"{_versions_url(workspace.id, template.id)}{version.id}/publish/")
     response = client.post(
         f"{_detail_url(workspace.id, template.id)}copy/",

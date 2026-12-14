@@ -15,10 +15,14 @@ from templates.openapi import (
     version_detail_schema,
     version_list_schema,
     version_publish_schema,
+    version_rules_schema,
     version_update_schema,
+    version_validate_schema,
 )
 from templates.serializers import (
     ImportTemplateCopySerializer,
+    RulesReplaceSerializer,
+    TemplateValidationSerializer,
     ImportTemplateCreateSerializer,
     ImportTemplateSerializer,
     ImportTemplateUpdateSerializer,
@@ -27,7 +31,9 @@ from templates.serializers import (
     TemplateVersionSummarySerializer,
     TemplateVersionUpdateSerializer,
 )
+from templates.services import mapping as mapping_service
 from templates.services import templates as template_service
+from templates.services.validation import validate_template_version
 
 
 def _include_inactive(request) -> bool:
@@ -214,3 +220,39 @@ class TemplateVersionPublishView(APIView):
         version = template_service.get_version(template=template, version_id=version_id, user=request.user)
         version = template_service.publish_version(version=version, user=request.user)
         return Response(TemplateVersionSerializer(version).data)
+
+
+@extend_schema_view(put=version_rules_schema)
+class TemplateVersionRulesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def put(self, request, workspace_id, pk, version_id):
+        template = template_service.get_template(
+            workspace_id=workspace_id,
+            template_id=pk,
+            user=request.user,
+        )
+        version = template_service.get_version(template=template, version_id=version_id, user=request.user)
+        serializer = RulesReplaceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        version = mapping_service.replace_rules(
+            version=version,
+            user=request.user,
+            rules=serializer.validated_data["rules"],
+        )
+        return Response(TemplateVersionSerializer(version).data)
+
+
+@extend_schema_view(post=version_validate_schema)
+class TemplateVersionValidateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, workspace_id, pk, version_id):
+        template = template_service.get_template(
+            workspace_id=workspace_id,
+            template_id=pk,
+            user=request.user,
+        )
+        version = template_service.get_version(template=template, version_id=version_id, user=request.user)
+        report = validate_template_version(version=version)
+        return Response(TemplateValidationSerializer(report).data)

@@ -36,6 +36,50 @@ def create_template_with_draft(*, user=None, workspace=None, connection=None, na
     return template, version
 
 
+def make_version_publishable(template, version):
+    """Attach fresh Jira metadata and a Story rule that maps summary."""
+    from jira.models import JiraField, JiraIssueType, JiraProjectMetadata, JiraSyncStatus
+    from jira.tests.factories import create_jira_metadata
+
+    try:
+        metadata = template.jira_connection.project_metadata
+    except JiraProjectMetadata.DoesNotExist:
+        metadata = None
+    if metadata is None:
+        metadata = create_jira_metadata(connection=template.jira_connection, status=JiraSyncStatus.FRESH)
+    else:
+        metadata.status = JiraSyncStatus.FRESH
+        metadata.save(update_fields=["status", "updated_at"])
+    if not metadata.issue_types.filter(jira_id="10000").exists():
+        JiraIssueType.objects.create(
+            metadata=metadata,
+            jira_id="10000",
+            name="Epic",
+            hierarchy_level=1,
+            is_subtask=False,
+        )
+    if not metadata.issue_types.filter(jira_id="10001").exists():
+        JiraIssueType.objects.create(
+            metadata=metadata,
+            jira_id="10001",
+            name="Story",
+            hierarchy_level=0,
+            is_subtask=False,
+        )
+    if not metadata.fields.filter(key="summary").exists():
+        JiraField.objects.create(
+            metadata=metadata,
+            jira_id="summary",
+            key="summary",
+            name="Summary",
+            is_required=True,
+            template_field_type="text",
+        )
+    if not version.rules.exists():
+        add_rule(version)
+    return metadata
+
+
 def add_rule(version, *, name="Story", position=0, issue_type_id="10001", parent=None, **kwargs):
     rule = TemplateRule.objects.create(
         version=version,
