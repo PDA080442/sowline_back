@@ -68,8 +68,54 @@ def test_publish_notifies_in_app_and_by_email(monkeypatch):
     notes = client.get("/api/notifications/")
     assert notes.status_code == 200
     assert notes.data[0]["kind"] == "import_job.finished"
-    assert len(mail.outbox) == 1
-    assert mail.outbox[0].to == ["notify@example.com"]
+    publish_mail = [item for item in mail.outbox if item.subject.startswith("Publish")]
+    assert len(publish_mail) == 1
+    assert publish_mail[0].to == ["notify@example.com"]
     marked = client.post(f"/api/notifications/{notes.data[0]['id']}/read/")
     assert marked.status_code == 200
-    assert client.get("/api/notifications/").data == []
+    remaining = client.get("/api/notifications/").data
+    assert [item["kind"] for item in remaining] == ["import_job.dry_run.finished"]
+
+
+def test_dry_run_notifies_when_it_finishes():
+    user = ActiveUserFactory(email="dry-run@example.com")
+    workspace = create_workspace_with_owner(user=user)
+    template, version = create_template_with_draft(user=user, workspace=workspace)
+    make_version_publishable(template, version)
+    source_id = uuid.uuid4()
+    template.source_type = "file"
+    template.source_id = source_id
+    template.save(update_fields=["source_type", "source_id"])
+    SourceSnapshot.objects.create(
+        workspace=workspace,
+        source_type=PresetSourceType.FILE,
+        source_id=source_id,
+        is_active=True,
+        data={
+            "sheets": [
+                {
+                    "name": "Backlog",
+                    "columns": [{"name": "Type"}, {"name": "Summary"}],
+                    "rows": [["Story", "Fix login"]],
+                },
+            ],
+        },
+        created_by=user,
+    )
+    client = APIClient()
+    client.force_authenticate(user=user)
+    assert client.post(
+        f"/api/workspaces/{workspace.id}/import-templates/{template.id}/versions/{version.id}/publish/",
+    ).status_code == 200
+    dry = client.post(
+        f"/api/workspaces/{workspace.id}/import-jobs/",
+        {"template_id": str(template.id)},
+        format="json",
+    )
+    assert dry.status_code == 202
+    notes = client.get("/api/notifications/")
+    assert notes.status_code == 200
+    assert notes.data[0]["kind"] == "import_job.dry_run.finished"
+    assert notes.data[0]["payload"]["status"] == "succeeded"
+    assert mail.outbox[-1].subject.startswith("Dry-run")
+    assert mail.outbox[-1].to == ["dry-run@example.com"]
