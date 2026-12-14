@@ -423,6 +423,14 @@ def execute_dry_run(job_id: str) -> None:
         update_fields=["summary", "status", "stage", "progress_current", "finished_at", "updated_at"],
     )
     logger.info("dry_run_finished", job_id=str(job.id), **job.summary)
+    from notifications.services import notify_job
+
+    notify_job(
+        job,
+        kind="import_job.dry_run.finished",
+        title=f"Dry-run {job.status}",
+        body=f"Dry-run finished with status {job.status}.",
+    )
 
 
 def _uuid(value):
