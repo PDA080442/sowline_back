@@ -2,6 +2,7 @@
 from django.urls import path
 
 from imports.views import (
+    DiscussionCommentListCreateView,
     EditLockView,
     ImportHistoryView,
     ImportJobCancelView,
@@ -20,6 +21,11 @@ from imports.views import (
 )
 
 urlpatterns = [
+    path(
+        "workspaces/<uuid:workspace_id>/comments/",
+        DiscussionCommentListCreateView.as_view(),
+        name="discussion-comment-list-create",
+    ),
     path(
         "workspaces/<uuid:workspace_id>/locks/",
         EditLockView.as_view(),
