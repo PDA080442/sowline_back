@@ -442,8 +442,21 @@ def _uuid(value):
 
 
 def mark_job_failed(job_id: str, message: str) -> None:
-    ImportJob.objects.filter(pk=job_id).exclude(status=ImportJobStatus.CANCELLED).update(
+    updated = ImportJob.objects.filter(pk=job_id).exclude(status=ImportJobStatus.CANCELLED).update(
         status=ImportJobStatus.FAILED,
         error_message=message[:2000],
         finished_at=timezone.now(),
+    )
+    if not updated:
+        return
+    job = ImportJob.objects.select_related("triggered_by", "workspace").filter(pk=job_id).first()
+    if job is None:
+        return
+    from notifications.services import notify_job
+
+    notify_job(
+        job,
+        kind="critical.failure",
+        title=f"Import {job.kind} failed",
+        body="Import job failed.",
     )
