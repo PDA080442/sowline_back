@@ -6,16 +6,24 @@ from django.utils import timezone
 from notifications.models import Notification
 
 
-def notify(*, user, workspace=None, kind: str, title: str, body: str, payload: dict | None = None, send_email: bool = True) -> Notification:
-    note = Notification.objects.create(
-        user=user,
-        workspace=workspace,
-        kind=kind,
-        title=title,
-        body=body,
-        payload=payload or {},
-    )
-    if send_email and getattr(user, "email", ""):
+def notify(*, user, workspace=None, kind: str, title: str, body: str, payload: dict | None = None, send_email: bool = True) -> Notification | None:
+    from notifications.preferences import channel_allowed
+
+    in_app = channel_allowed(user, kind, "in_app")
+    email_on = bool(send_email and channel_allowed(user, kind, "email") and getattr(user, "email", ""))
+    if not in_app and not email_on:
+        return None
+    note = None
+    if in_app:
+        note = Notification.objects.create(
+            user=user,
+            workspace=workspace,
+            kind=kind,
+            title=title,
+            body=body,
+            payload=payload or {},
+        )
+    if email_on:
         send_mail(
             subject=title,
             message=body,
