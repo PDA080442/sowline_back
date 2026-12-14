@@ -10,6 +10,10 @@ from templates.openapi import (
     lookup_table_detail_schema,
     lookup_table_list_create_schema,
     template_copy_schema,
+    template_fork_schema,
+    template_library_schema,
+    template_share_schema,
+    template_unshare_schema,
     transform_catalog_schema,
     template_deactivate_schema,
     template_detail_schema,
@@ -49,6 +53,7 @@ from templates.serializers import (
     ImportTemplateCreateSerializer,
     ImportTemplateSerializer,
     ImportTemplateUpdateSerializer,
+    TemplateShareSerializer,
     TemplateVersionCreateSerializer,
     TemplateVersionSerializer,
     TemplateVersionSummarySerializer,
@@ -59,6 +64,7 @@ from templates.services import review as review_service
 from templates.services.coverage import field_coverage
 from templates.services.preview import preview_row
 from templates.services import mapping as mapping_service
+from templates.services import marketplace as marketplace_service
 from templates.services.hints import issue_type_field_hints
 from templates.services.transforms import catalog as transform_catalog
 from templates.services import templates as template_service
@@ -249,6 +255,65 @@ class TemplateVersionPublishView(APIView):
         version = template_service.get_version(template=template, version_id=version_id, user=request.user)
         version = template_service.publish_version(version=version, user=request.user)
         return Response(TemplateVersionSerializer(version).data)
+
+
+@extend_schema_view(post=template_share_schema)
+class ImportTemplateShareView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, workspace_id, pk):
+        template = template_service.get_template(workspace_id=workspace_id, template_id=pk, user=request.user)
+        serializer = TemplateShareSerializer(data=request.data or {})
+        serializer.is_valid(raise_exception=True)
+        template = marketplace_service.share_template(
+            template=template,
+            user=request.user,
+            featured=serializer.validated_data.get("featured", False),
+            recommended=serializer.validated_data.get("recommended", False),
+        )
+        return Response(ImportTemplateSerializer(template).data)
+
+
+@extend_schema_view(post=template_unshare_schema)
+class ImportTemplateUnshareView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, workspace_id, pk):
+        template = template_service.get_template(workspace_id=workspace_id, template_id=pk, user=request.user)
+        template = marketplace_service.unshare_template(template=template, user=request.user)
+        return Response(ImportTemplateSerializer(template).data)
+
+
+@extend_schema_view(get=template_library_schema)
+class TemplateLibraryListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id):
+        templates = marketplace_service.list_library(
+            workspace_id=workspace_id,
+            user=request.user,
+            query=request.query_params.get("q") or "",
+            project_key=request.query_params.get("project_key") or "",
+        )
+        return Response(ImportTemplateSerializer(templates, many=True).data)
+
+
+@extend_schema_view(post=template_fork_schema)
+class ImportTemplateForkView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, workspace_id, pk):
+        template = template_service.get_template(workspace_id=workspace_id, template_id=pk, user=request.user)
+        serializer = ImportTemplateCopySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        clone = marketplace_service.fork_template(
+            template=template,
+            user=request.user,
+            name=data["name"],
+            jira_connection_id=data.get("jira_connection_id"),
+        )
+        return Response(ImportTemplateSerializer(clone).data, status=status.HTTP_201_CREATED)
 
 
 @extend_schema_view(get=field_hints_schema)
