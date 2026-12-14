@@ -265,6 +265,24 @@ def start_rerun(*, workspace_id, user: User, job_id, failed_only: bool = False, 
     return job
 
 
+def _notify_terminal(job: ImportJob, *, critical: bool) -> None:
+    from notifications.services import notify_job
+
+    notify_job(
+        job,
+        kind="import_job.finished",
+        title=f"Publish {job.status}",
+        body=f"Publish job finished with status {job.status}.",
+    )
+    if critical:
+        notify_job(
+            job,
+            kind="critical.failure",
+            title="Publish failed",
+            body="Publish job failed.",
+        )
+
+
 def execute_publish(job_id: str) -> None:
     job = ImportJob.objects.select_related(
         "template__jira_connection",
@@ -288,6 +306,7 @@ def execute_publish(job_id: str) -> None:
         job.finished_at = timezone.now()
         job.summary = {"created": 0, "failed": 0, "skipped": 0, "permission": "CREATE_ISSUES"}
         job.save(update_fields=["status", "error_message", "finished_at", "summary", "updated_at"])
+        _notify_terminal(job, critical=True)
         return
     items = list(job.plan_items.order_by("sort_order"))
     for item in items:
@@ -498,6 +517,7 @@ def execute_publish(job_id: str) -> None:
     job.save(update_fields=["status", "stage", "finished_at", "summary", "updated_at"])
     _apply_links(job, connection, token)
     logger.info("publish_finished", job_id=str(job.id), status=final, **job.summary)
+    _notify_terminal(job, critical=final == ImportJobStatus.FAILED)
 
 
 def _apply_links(job: ImportJob, connection, token: str) -> None:

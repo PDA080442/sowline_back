@@ -423,6 +423,14 @@ def execute_dry_run(job_id: str) -> None:
         update_fields=["summary", "status", "stage", "progress_current", "finished_at", "updated_at"],
     )
     logger.info("dry_run_finished", job_id=str(job.id), **job.summary)
+    from notifications.services import notify_job
+
+    notify_job(
+        job,
+        kind="import_job.dry_run.finished",
+        title=f"Dry-run {job.status}",
+        body=f"Dry-run finished with status {job.status}.",
+    )
 
 
 def _uuid(value):
@@ -434,8 +442,21 @@ def _uuid(value):
 
 
 def mark_job_failed(job_id: str, message: str) -> None:
-    ImportJob.objects.filter(pk=job_id).exclude(status=ImportJobStatus.CANCELLED).update(
+    updated = ImportJob.objects.filter(pk=job_id).exclude(status=ImportJobStatus.CANCELLED).update(
         status=ImportJobStatus.FAILED,
         error_message=message[:2000],
         finished_at=timezone.now(),
+    )
+    if not updated:
+        return
+    job = ImportJob.objects.select_related("triggered_by", "workspace").filter(pk=job_id).first()
+    if job is None:
+        return
+    from notifications.services import notify_job
+
+    notify_job(
+        job,
+        kind="critical.failure",
+        title=f"Import {job.kind} failed",
+        body="Import job failed.",
     )
