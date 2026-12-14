@@ -18,6 +18,7 @@ help:
 	@echo "  make test           Run pytest inside django container"
 	@echo "  make check          Run Django system check inside django container"
 	@echo "  make createsuperuser Create Django superuser"
+	@echo "  make seed            Load the local demo workspace"
 	@echo "  make clean          Stop services and remove volumes"
 
 build:
@@ -40,7 +41,7 @@ logs:
 	docker compose logs -f
 
 logs-backend:
-	docker compose logs -f django celery
+	docker compose logs -f django celery celery-beat
 
 logs-db:
 	docker compose logs -f db
@@ -65,6 +66,9 @@ check:
 
 createsuperuser:
 	docker compose exec django python manage.py createsuperuser
+
+seed:
+	docker compose exec django python manage.py seed_demo
 
 clean:
 	docker compose down -v

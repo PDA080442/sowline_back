@@ -1,0 +1,87 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Run placeholder deploy jobs. They do not contact a host.
+        type: boolean
+        default: false
+  push:
+    branches:
+      - dev
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Django check
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+          SECRET_KEY: ci-test-secret
+        run: python manage.py check
+      - name: Reversible migrations
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+          SECRET_KEY: ci-test-secret
+        run: python manage.py check_migrations
+      - name: Run pytest
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+          SECRET_KEY: ci-test-secret
+        run: python -m pytest -q
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image locally
+        run: docker build -t sowline-back:ci .
+
+  deploy-backend:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Placeholder backend deploy
+        run: |
+          echo "Backend deploy is not configured."
+          echo "Before shifting traffic, run python manage.py migrate. Then point this step at a host hook."
+          echo "This job does not call an external host."
+
+  deploy-worker:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Placeholder worker and beat deploy
+        run: |
+          echo "Worker and beat deploy is not configured."
+          echo "This job does not call an external host."
+
+  deploy-frontend:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Placeholder frontend deploy
+        run: |
+          echo "The SPA is a separate repository."
+          echo "Frontend deploy is not configured and this job does not call an external host."
+
+  post-deploy:
+    needs: [deploy-backend, deploy-worker, deploy-frontend]
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Placeholder readiness check
+        run: |
+          echo "After a real deploy, GET /health/live/ and /health/ready/ on the target."
+          echo "This job does not call an external host."
