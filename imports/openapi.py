@@ -97,6 +97,21 @@ import_job_diff_schema = extend_schema(
     responses={200: OpenApiResponse(description="Publish diff."), 401: API_ERROR_401, 404: API_ERROR_404},
 )
 
+import_job_rerun_schema = extend_schema(
+    tags=[IMPORTS_TAG],
+    operation_id="import_job_rerun",
+    summary="Rerun failed rows or a selected slice of a publish",
+    description=(
+        "Creates a new publish job that contains only the failed plan items, "
+        "or the plan_item_ids you pass. Successful items keep their idempotency binding."
+    ),
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, JOB_ID_PATH],
+    request=None,
+    responses={202: OpenApiResponse(response=ImportJobSerializer), 400: API_ERROR_400, **{
+        401: API_ERROR_401, 403: API_ERROR_403, 404: API_ERROR_404,
+    }},
+)
+
 import_job_publish_schema = extend_schema(
     tags=[IMPORTS_TAG],
     operation_id="import_job_publish",

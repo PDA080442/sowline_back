@@ -8,6 +8,7 @@ from imports.views import (
     ImportJobListCreateView,
     ImportJobPlanView,
     ImportJobPublishView,
+    ImportJobRerunView,
     ImportJobRowsView,
 )
 
@@ -36,6 +37,11 @@ urlpatterns = [
         "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/diff/",
         ImportJobDiffView.as_view(),
         name="import-job-diff",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/rerun/",
+        ImportJobRerunView.as_view(),
+        name="import-job-rerun",
     ),
     path(
         "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/publish/",
