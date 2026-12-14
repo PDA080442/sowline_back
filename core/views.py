@@ -1,5 +1,5 @@
 from drf_spectacular.utils import extend_schema_view
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -54,3 +54,14 @@ class HealthReadyView(APIView):
 
         status_code = 200 if ready else 503
         return Response(serializer.data, status=status_code)
+
+
+class WorkspaceQueueView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id):
+        from core.services.queues import queue_report
+        from imports.services.access import require_member
+
+        workspace = require_member(workspace_id=workspace_id, user=request.user)
+        return Response(queue_report(workspace=workspace))

@@ -46,4 +46,4 @@ def test_check_database_failure():
         ok, detail = health.check_database()
 
     assert ok is False
-    assert "db down" in detail
+    assert detail == "unavailable"

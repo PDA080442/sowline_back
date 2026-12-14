@@ -25,11 +25,17 @@ class ApiError(APIException):
 
 
 def build_error_payload(code: str, message: str, field_errors=None) -> dict:
+    from core.logging import redact_text
+
+    cleaned = {}
+    for key, values in (field_errors or {}).items():
+        items = values if isinstance(values, list) else [values]
+        cleaned[key] = [redact_text(str(item)) for item in items]
     return {
         "traceId": get_trace_id() or "",
         "code": code,
-        "message": message,
-        "fieldErrors": field_errors or {},
+        "message": redact_text(message) if isinstance(message, str) else message,
+        "fieldErrors": cleaned,
     }
 
 

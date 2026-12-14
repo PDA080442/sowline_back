@@ -39,6 +39,16 @@ def test_not_found_mapped_to_unified_format():
     assert response.data["traceId"] == "trace-404"
 
 
+def test_error_payload_redacts_inline_secrets():
+    set_trace_id("trace-secret")
+    exc = ApiError(detail="bad api_token=super-secret", code="API_ERROR", status_code=400)
+    response = custom_exception_handler(exc, context={})
+
+    assert response.status_code == 400
+    assert "super-secret" not in response.data["message"]
+    assert "***REDACTED***" in response.data["message"]
+
+
 def test_unknown_exception_returns_internal_error():
     set_trace_id("trace-500")
     response = custom_exception_handler(Exception("boom"), context={})

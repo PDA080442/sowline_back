@@ -7,8 +7,12 @@ from notifications.models import Notification
 
 
 def notify(*, user, workspace=None, kind: str, title: str, body: str, payload: dict | None = None, send_email: bool = True) -> Notification | None:
+    from core.logging import redact_mapping, redact_text
     from notifications.preferences import channel_allowed
 
+    title = redact_text(title)
+    body = redact_text(body)
+    payload = redact_mapping(payload or {})
     in_app = channel_allowed(user, kind, "in_app")
     email_on = bool(send_email and channel_allowed(user, kind, "email") and getattr(user, "email", ""))
     if not in_app and not email_on:
@@ -21,7 +25,7 @@ def notify(*, user, workspace=None, kind: str, title: str, body: str, payload: d
             kind=kind,
             title=title,
             body=body,
-            payload=payload or {},
+            payload=payload,
         )
     if email_on:
         send_mail(
