@@ -1,7 +1,11 @@
 .env
 .cursor
 dp
-docs/
+docs/*
+!docs/architecture.md
+!docs/demo.md
+!docs/runbooks/
+!docs/runbooks/**
 
 # Python
 __pycache__/
