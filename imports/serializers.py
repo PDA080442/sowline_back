@@ -24,6 +24,11 @@ class PublishDiffSerializer(serializers.Serializer):
     items = PublishDiffItemSerializer(many=True)
 
 
+class RerunRequestSerializer(serializers.Serializer):
+    failed_only = serializers.BooleanField(required=False, default=False)
+    plan_item_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
+
+
 class PublishRequestSerializer(serializers.Serializer):
     strategy = serializers.ChoiceField(
         choices=["create", "update", "skip", "upsert", "ignore_conflicts"],

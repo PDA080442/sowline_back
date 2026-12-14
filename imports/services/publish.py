@@ -179,6 +179,75 @@ def _copy_plan(dry_run: ImportJob, job: ImportJob) -> None:
             clone.save(update_fields=["parent_item"])
 
 
+def start_rerun(*, workspace_id, user: User, job_id, failed_only: bool = False, plan_item_ids=None) -> ImportJob:
+    source = get_job(workspace_id=workspace_id, job_id=job_id, user=user)
+    require_editor(user=user, workspace=source.workspace, action="rerun_publish")
+    if source.kind != ImportJobKind.PUBLISH:
+        raise ApiError(
+            detail="Only a publish job can be rerun.",
+            code="VALIDATION_ERROR",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    selected = source.plan_items.all()
+    if plan_item_ids:
+        selected = selected.filter(pk__in=list(plan_item_ids))
+    elif failed_only:
+        selected = selected.filter(status=PlanItemStatus.FAILED)
+    else:
+        raise ApiError(
+            detail="Pass failed_only or plan_item_ids.",
+            code="VALIDATION_ERROR",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    selected = list(selected.order_by("sort_order"))
+    if not selected:
+        raise ApiError(
+            detail="Nothing to rerun.",
+            code="VALIDATION_ERROR",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    job = ImportJob.objects.create(
+        workspace=source.workspace,
+        template=source.template,
+        template_version=source.template_version,
+        snapshot=source.snapshot,
+        kind=ImportJobKind.PUBLISH,
+        status=ImportJobStatus.QUEUED,
+        strategy=source.strategy,
+        sandbox_project_key=source.sandbox_project_key,
+        triggered_by=user,
+        source_job=source,
+        summary={"rerun_of": str(source.id), "items": len(selected)},
+    )
+    id_map = {}
+    for item in selected:
+        clone = PublishPlanItem.objects.create(
+            job=job,
+            row=item.row,
+            action=item.action,
+            status=PlanItemStatus.PLANNED,
+            sort_order=item.sort_order,
+            depth=item.depth,
+            local_key=item.local_key,
+            parent_key=item.parent_key,
+            issue_type_id=item.issue_type_id,
+            issue_type_name=item.issue_type_name,
+            fields=item.fields,
+            idempotency_key=item.idempotency_key,
+        )
+        id_map[item.id] = clone
+    for item in selected:
+        if item.parent_item_id and item.parent_item_id in id_map:
+            clone = id_map[item.id]
+            clone.parent_item = id_map[item.parent_item_id]
+            clone.save(update_fields=["parent_item"])
+    from imports.tasks import run_import_job
+
+    run_import_job.delay(str(job.id))
+    job.refresh_from_db()
+    return job
+
+
 def execute_publish(job_id: str) -> None:
     job = ImportJob.objects.select_related(
         "template__jira_connection",

@@ -12,12 +12,14 @@ from imports.openapi import (
     import_job_errors_schema,
     import_job_list_create_schema,
     import_job_plan_schema,
+    import_job_rerun_schema,
     import_job_publish_schema,
     import_job_rows_schema,
 )
 from imports.serializers import (
     ImportJobCreateSerializer,
     PublishDiffSerializer,
+    RerunRequestSerializer,
     PublishRequestSerializer,
     ImportJobSerializer,
     ImportRowSerializer,
@@ -116,5 +118,22 @@ class ImportJobPublishView(APIView):
             dry_run_job_id=pk,
             strategy=body.validated_data.get("strategy") or "upsert",
             sandbox_project_key=body.validated_data.get("sandbox_project_key") or "",
+        )
+        return Response(ImportJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
+
+
+@extend_schema_view(post=import_job_rerun_schema)
+class ImportJobRerunView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, workspace_id, pk):
+        body = RerunRequestSerializer(data=request.data or {})
+        body.is_valid(raise_exception=True)
+        job = publish_service.start_rerun(
+            workspace_id=workspace_id,
+            user=request.user,
+            job_id=pk,
+            failed_only=body.validated_data.get("failed_only", False),
+            plan_item_ids=body.validated_data.get("plan_item_ids"),
         )
         return Response(ImportJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
