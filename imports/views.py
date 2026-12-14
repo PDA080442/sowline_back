@@ -38,6 +38,70 @@ from imports.services import dry_run as dry_run_service
 from imports.services import publish as publish_service
 
 
+class DiscussionCommentListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id):
+        from imports.models import DiscussionComment
+
+        workspace = require_member(workspace_id=workspace_id, user=request.user)
+        target_type = request.query_params.get("target_type") or ""
+        target_id = request.query_params.get("target_id") or ""
+        qs = DiscussionComment.objects.filter(workspace=workspace)
+        if target_type:
+            qs = qs.filter(target_type=target_type)
+        if target_id:
+            qs = qs.filter(target_id=target_id)
+        return Response(
+            [
+                {
+                    "id": str(comment.id),
+                    "target_type": comment.target_type,
+                    "target_id": str(comment.target_id),
+                    "author_id": str(comment.author_id) if comment.author_id else None,
+                    "body": comment.body,
+                    "created_at": comment.created_at,
+                }
+                for comment in qs.order_by("created_at")
+            ],
+        )
+
+    def post(self, request, workspace_id):
+        from imports.models import DiscussionComment
+
+        workspace = require_member(workspace_id=workspace_id, user=request.user)
+        require_editor(user=request.user, workspace=workspace, action="comment")
+        target_type = request.data.get("target_type")
+        target_id = request.data.get("target_id")
+        body = (request.data.get("body") or "").strip()
+        if target_type not in {"template", "import_job"} or not target_id or not body:
+            from core.exceptions import ApiError
+
+            raise ApiError(
+                detail="target_type, target_id and body are required.",
+                code="VALIDATION_ERROR",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        comment = DiscussionComment.objects.create(
+            workspace=workspace,
+            target_type=target_type,
+            target_id=target_id,
+            author=request.user,
+            body=body,
+        )
+        return Response(
+            {
+                "id": str(comment.id),
+                "target_type": comment.target_type,
+                "target_id": str(comment.target_id),
+                "author_id": str(comment.author_id),
+                "body": comment.body,
+                "created_at": comment.created_at,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
 class EditLockView(APIView):
     permission_classes = [IsAuthenticated]
 

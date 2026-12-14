@@ -370,3 +370,30 @@ class EditLock(models.Model):
 
     def __str__(self) -> str:
         return f"{self.target_type}:{self.target_id}"
+
+
+class DiscussionComment(models.Model):
+    """Team note on a template, dry-run, or publish job."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey("tenants.Workspace", on_delete=models.CASCADE, related_name="discussion_comments")
+    target_type = models.CharField(max_length=32)
+    target_id = models.UUIDField()
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="discussion_comments",
+    )
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(fields=["workspace", "target_type", "target_id"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.target_type}:{self.target_id}"
