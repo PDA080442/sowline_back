@@ -2,7 +2,9 @@
 from django.urls import path
 
 from imports.views import (
+    ImportJobCancelView,
     ImportJobDetailView,
+    ImportScheduleListCreateView,
     ImportJobDiffView,
     ImportJobErrorsView,
     ImportJobListCreateView,
@@ -14,6 +16,11 @@ from imports.views import (
 
 urlpatterns = [
     path(
+        "workspaces/<uuid:workspace_id>/import-schedules/",
+        ImportScheduleListCreateView.as_view(),
+        name="import-schedule-list-create",
+    ),
+    path(
         "workspaces/<uuid:workspace_id>/import-jobs/",
         ImportJobListCreateView.as_view(),
         name="import-job-list-create",
@@ -22,6 +29,11 @@ urlpatterns = [
         "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/",
         ImportJobDetailView.as_view(),
         name="import-job-detail",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/cancel/",
+        ImportJobCancelView.as_view(),
+        name="import-job-cancel",
     ),
     path(
         "workspaces/<uuid:workspace_id>/import-jobs/<uuid:pk>/rows/",

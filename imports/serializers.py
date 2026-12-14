@@ -24,6 +24,36 @@ class PublishDiffSerializer(serializers.Serializer):
     items = PublishDiffItemSerializer(many=True)
 
 
+class ImportScheduleSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    template_id = serializers.UUIDField()
+    trigger = serializers.CharField()
+    interval_minutes = serializers.IntegerField()
+    run_publish = serializers.BooleanField()
+    strategy = serializers.CharField()
+    enabled = serializers.BooleanField()
+    next_run_at = serializers.DateTimeField(allow_null=True)
+
+    def to_representation(self, instance):
+        return {
+            "id": str(instance.id),
+            "template_id": str(instance.template_id),
+            "trigger": instance.trigger,
+            "interval_minutes": instance.interval_minutes,
+            "run_publish": instance.run_publish,
+            "strategy": instance.strategy,
+            "enabled": instance.enabled,
+            "next_run_at": instance.next_run_at,
+        }
+
+
+class ImportScheduleCreateSerializer(serializers.Serializer):
+    template_id = serializers.UUIDField()
+    trigger = serializers.ChoiceField(choices=["interval", "source_update"])
+    interval_minutes = serializers.IntegerField(required=False, min_value=1, default=60)
+    run_publish = serializers.BooleanField(required=False, default=False)
+
+
 class RerunRequestSerializer(serializers.Serializer):
     failed_only = serializers.BooleanField(required=False, default=False)
     plan_item_ids = serializers.ListField(child=serializers.UUIDField(), required=False)

@@ -25,3 +25,10 @@ def run_import_job(self, job_id: str) -> None:
         logger.exception("import_job_task_failed", job_id=job_id)
         mark_job_failed(job_id, str(exc))
     logger.info("import_job_task_finished", job_id=job_id, task_id=self.request.id)
+
+
+@shared_task
+def run_due_import_schedules() -> int:
+    from imports.schedules import run_due_schedules
+
+    return run_due_schedules()

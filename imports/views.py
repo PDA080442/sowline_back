@@ -16,8 +16,11 @@ from imports.openapi import (
     import_job_publish_schema,
     import_job_rows_schema,
 )
+from imports.schedules import create_schedule, list_schedules
 from imports.serializers import (
     ImportJobCreateSerializer,
+    ImportScheduleCreateSerializer,
+    ImportScheduleSerializer,
     PublishDiffSerializer,
     RerunRequestSerializer,
     PublishRequestSerializer,
@@ -29,6 +32,28 @@ from imports.serializers import (
 from imports.services import diff as diff_service
 from imports.services import dry_run as dry_run_service
 from imports.services import publish as publish_service
+
+
+class ImportScheduleListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id):
+        schedules = list_schedules(workspace_id=workspace_id, user=request.user)
+        return Response(ImportScheduleSerializer(schedules, many=True).data)
+
+    def post(self, request, workspace_id):
+        body = ImportScheduleCreateSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        schedule = create_schedule(
+            workspace_id=workspace_id,
+            user=request.user,
+            template_id=data["template_id"],
+            trigger=data["trigger"],
+            interval_minutes=data.get("interval_minutes") or 60,
+            run_publish=data.get("run_publish", False),
+        )
+        return Response(ImportScheduleSerializer(schedule).data, status=status.HTTP_201_CREATED)
 
 
 @extend_schema_view(get=import_job_list_create_schema["get"], post=import_job_list_create_schema["post"])
@@ -103,6 +128,14 @@ class ImportJobDiffView(APIView):
     def get(self, request, workspace_id, pk):
         report = diff_service.build_diff(workspace_id=workspace_id, job_id=pk, user=request.user)
         return Response(PublishDiffSerializer(report).data)
+
+
+class ImportJobCancelView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, workspace_id, pk):
+        job = dry_run_service.cancel_job(workspace_id=workspace_id, job_id=pk, user=request.user)
+        return Response(ImportJobSerializer(job).data)
 
 
 @extend_schema_view(post=import_job_publish_schema)

@@ -176,6 +176,29 @@ def get_job(*, workspace_id, job_id, user: User) -> ImportJob:
         ) from exc
 
 
+def cancel_job(*, workspace_id, job_id, user: User) -> ImportJob:
+    job = get_job(workspace_id=workspace_id, job_id=job_id, user=user)
+    require_editor(user=user, workspace=job.workspace, action="cancel_job")
+    if job.status not in {ImportJobStatus.QUEUED, ImportJobStatus.RUNNING}:
+        raise ApiError(
+            detail="Only a queued or running job can be cancelled.",
+            code="VALIDATION_ERROR",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    job.status = ImportJobStatus.CANCELLED
+    job.error_message = "Cancelled."
+    job.finished_at = timezone.now()
+    job.save(update_fields=["status", "error_message", "finished_at", "updated_at"])
+    log_action(
+        action="import_job.cancel",
+        entity_type="import_job",
+        entity_id=str(job.id),
+        actor=user,
+        payload={"previous_stage": job.stage},
+    )
+    return job
+
+
 def list_jobs(*, workspace_id, user: User, template_id=None):
     workspace = require_member(workspace_id=workspace_id, user=user)
     qs = ImportJob.objects.filter(workspace=workspace).select_related("template", "template_version")
