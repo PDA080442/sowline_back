@@ -25,6 +25,8 @@ from templates.serializers import (
     ImportTemplateSerializer,
     ImportTemplateUpdateSerializer,
     RulesReplaceSerializer,
+    MigrationReportSerializer,
+    PublishConfirmSerializer,
     TemplateShareSerializer,
     TemplateValidationSerializer,
     TemplateVersionCreateSerializer,
@@ -300,6 +302,20 @@ version_update_schema = extend_schema(
         400: API_ERROR_400,
         **_AUTH_ERRORS,
     },
+)
+
+template_migration_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="import_template_migration_report",
+    summary="Migration report after Jira metadata changes",
+    description=(
+        "Compares the metadata snapshot stored when the current version was published "
+        "with the metadata cached now. Critical issues set compatibility_status to incompatible "
+        "and block the next publish until confirm_migration=true."
+    ),
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH],
+    request=None,
+    responses={200: OpenApiResponse(response=MigrationReportSerializer), 400: API_ERROR_400, **_AUTH_ERRORS},
 )
 
 template_share_schema = extend_schema(

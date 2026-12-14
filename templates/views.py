@@ -27,6 +27,7 @@ from templates.openapi import (
     version_compare_schema,
     version_coverage_schema,
     version_preview_schema,
+    template_migration_schema,
     version_publish_schema,
     version_review_schema,
     version_submit_review_schema,
@@ -53,6 +54,8 @@ from templates.serializers import (
     ImportTemplateCreateSerializer,
     ImportTemplateSerializer,
     ImportTemplateUpdateSerializer,
+    MigrationReportSerializer,
+    PublishConfirmSerializer,
     TemplateShareSerializer,
     TemplateVersionCreateSerializer,
     TemplateVersionSerializer,
@@ -65,6 +68,7 @@ from templates.services.coverage import field_coverage
 from templates.services.preview import preview_row
 from templates.services import mapping as mapping_service
 from templates.services import marketplace as marketplace_service
+from templates.services.migration import migration_report
 from templates.services.hints import issue_type_field_hints
 from templates.services.transforms import catalog as transform_catalog
 from templates.services import templates as template_service
@@ -253,8 +257,24 @@ class TemplateVersionPublishView(APIView):
             user=request.user,
         )
         version = template_service.get_version(template=template, version_id=version_id, user=request.user)
-        version = template_service.publish_version(version=version, user=request.user)
+        body = PublishConfirmSerializer(data=request.data or {})
+        body.is_valid(raise_exception=True)
+        version = template_service.publish_version(
+            version=version,
+            user=request.user,
+            confirm_migration=body.validated_data.get("confirm_migration", False),
+        )
         return Response(TemplateVersionSerializer(version).data)
+
+
+@extend_schema_view(post=template_migration_schema)
+class ImportTemplateMigrationView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, workspace_id, pk):
+        template = template_service.get_template(workspace_id=workspace_id, template_id=pk, user=request.user)
+        report = migration_report(template=template, user=request.user)
+        return Response(MigrationReportSerializer(report).data)
 
 
 @extend_schema_view(post=template_share_schema)
@@ -488,6 +508,7 @@ class TemplateVersionReviewView(APIView):
             user=request.user,
             decision=serializer.validated_data["decision"],
             comment=serializer.validated_data.get("comment") or "",
+            confirm_migration=bool(request.data.get("confirm_migration")),
         )
         return Response(TemplateVersionSerializer(version).data)
 

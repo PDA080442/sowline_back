@@ -364,6 +364,26 @@ class FieldCoverageSerializer(serializers.Serializer):
     unused_mappings = CoverageUnusedSerializer(many=True)
 
 
+class MigrationIssueSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    message = serializers.CharField()
+    severity = serializers.CharField()
+    field = serializers.CharField(required=False, allow_null=True)
+    issue_type_id = serializers.CharField(required=False, allow_null=True)
+
+
+class MigrationReportSerializer(serializers.Serializer):
+    template_id = serializers.UUIDField()
+    published_version_id = serializers.UUIDField(allow_null=True)
+    publish_blocked = serializers.BooleanField()
+    compatibility_status = serializers.CharField()
+    issues = MigrationIssueSerializer(many=True)
+
+
+class PublishConfirmSerializer(serializers.Serializer):
+    confirm_migration = serializers.BooleanField(required=False, default=False)
+
+
 class TemplateShareSerializer(serializers.Serializer):
     featured = serializers.BooleanField(required=False, default=False)
     recommended = serializers.BooleanField(required=False, default=False)

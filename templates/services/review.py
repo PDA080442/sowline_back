@@ -41,6 +41,9 @@ def capture_snapshots(version: TemplateVersion) -> None:
         )
     template = version.template
     version.rules_snapshot = {"rules": rules}
+    from templates.services.migration import build_metadata_snapshot
+
+    version.metadata_snapshot = build_metadata_snapshot(template)
     version.settings_snapshot = {
         "template_name": template.name,
         "jira_connection_id": str(template.jira_connection_id),
@@ -95,7 +98,14 @@ def submit_for_review(*, version: TemplateVersion, user: User) -> TemplateVersio
 
 
 @transaction.atomic
-def decide_review(*, version: TemplateVersion, user: User, decision: str, comment: str = "") -> TemplateVersion:
+def decide_review(
+    *,
+    version: TemplateVersion,
+    user: User,
+    decision: str,
+    comment: str = "",
+    confirm_migration: bool = False,
+) -> TemplateVersion:
     template = version.template
     _require_admin(user, template.workspace, "decide_review")
     if version.status != TemplateVersionStatus.IN_REVIEW:
@@ -139,6 +149,9 @@ def decide_review(*, version: TemplateVersion, user: User, decision: str, commen
                 field_errors={"rules": [item["message"] for item in report["issues"] if item["severity"] == "error"]},
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
+        from templates.services.migration import ensure_migration_confirmed
+
+        ensure_migration_confirmed(template=template, confirm=confirm_migration)
         capture_snapshots(version)
         version.status = TemplateVersionStatus.PUBLISHED
         version.published_at = timezone.now()
@@ -153,6 +166,7 @@ def decide_review(*, version: TemplateVersion, user: User, decision: str, commen
                 "published_by",
                 "rules_snapshot",
                 "settings_snapshot",
+                "metadata_snapshot",
                 "updated_at",
             ],
         )

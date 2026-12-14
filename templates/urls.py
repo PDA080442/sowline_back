@@ -10,6 +10,7 @@ from templates.views import (
     ImportTemplateCopyView,
     ImportTemplateDeactivateView,
     ImportTemplateDetailView,
+    ImportTemplateMigrationView,
     ImportTemplateForkView,
     ImportTemplateListCreateView,
     ImportTemplateShareView,
@@ -74,6 +75,11 @@ urlpatterns = [
         "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/deactivate/",
         ImportTemplateDeactivateView.as_view(),
         name="import-template-deactivate",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/migration-report/",
+        ImportTemplateMigrationView.as_view(),
+        name="import-template-migration-report",
     ),
     path(
         "workspaces/<uuid:workspace_id>/import-templates/<uuid:pk>/share/",
