@@ -302,3 +302,58 @@ class ImportTemplateCopySerializer(serializers.Serializer):
         if not cleaned:
             raise serializers.ValidationError("Name is required.")
         return cleaned
+
+
+class LookupEntrySerializer(serializers.Serializer):
+    source_value = serializers.CharField(max_length=512)
+    target_value = serializers.CharField(max_length=512, allow_blank=True)
+
+
+class LookupTableSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    workspace_id = serializers.UUIDField()
+    name = serializers.CharField()
+    description = serializers.CharField()
+    is_active = serializers.BooleanField()
+    entries = LookupEntrySerializer(many=True)
+    created_at = serializers.DateTimeField()
+    updated_at = serializers.DateTimeField()
+
+    def to_representation(self, instance):
+        return {
+            "id": str(instance.id),
+            "workspace_id": str(instance.workspace_id),
+            "name": instance.name,
+            "description": instance.description,
+            "is_active": instance.is_active,
+            "entries": [
+                {"source_value": entry.source_value, "target_value": entry.target_value}
+                for entry in instance.entries.all()
+            ],
+            "created_at": instance.created_at,
+            "updated_at": instance.updated_at,
+        }
+
+
+class LookupTableWriteSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=255)
+    description = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
+    entries = LookupEntrySerializer(many=True, required=False, default=list)
+
+    def validate_name(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Name is required.")
+        return cleaned
+
+
+class LookupTableUpdateSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=255, required=False)
+    description = serializers.CharField(max_length=2000, required=False, allow_blank=True)
+    entries = LookupEntrySerializer(many=True, required=False)
+
+    def validate_name(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Name is required.")
+        return cleaned

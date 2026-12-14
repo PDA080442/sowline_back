@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from templates.models import ImportTemplate, TemplateFieldMapping, TemplateRule, TemplateVersion
+from templates.models import (
+    ImportTemplate,
+    LookupEntry,
+    LookupTable,
+    TemplateFieldMapping,
+    TemplateRule,
+    TemplateVersion,
+)
 
 
 class TemplateFieldMappingInline(admin.TabularInline):
@@ -37,6 +44,19 @@ class TemplateVersionAdmin(admin.ModelAdmin):
     list_filter = ("status",)
     readonly_fields = ("id", "created_at", "updated_at")
     inlines = [TemplateRuleInline]
+
+
+class LookupEntryInline(admin.TabularInline):
+    model = LookupEntry
+    extra = 0
+
+
+@admin.register(LookupTable)
+class LookupTableAdmin(admin.ModelAdmin):
+    list_display = ("name", "workspace", "is_active", "updated_at")
+    list_filter = ("is_active",)
+    search_fields = ("name",)
+    inlines = [LookupEntryInline]
 
 
 @admin.register(TemplateRule)

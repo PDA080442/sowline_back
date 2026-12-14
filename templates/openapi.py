@@ -11,6 +11,9 @@ from core.openapi import (
 from templates.serializers import (
     ConnectionFieldHintsSerializer,
     ImportTemplateCopySerializer,
+    LookupTableSerializer,
+    LookupTableUpdateSerializer,
+    LookupTableWriteSerializer,
     ImportTemplateCreateSerializer,
     ImportTemplateSerializer,
     ImportTemplateUpdateSerializer,
@@ -289,6 +292,65 @@ version_update_schema = extend_schema(
         400: API_ERROR_400,
         **_AUTH_ERRORS,
     },
+)
+
+transform_catalog_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="transform_catalog",
+    summary="List transform operations",
+    description="Catalog of reusable value transforms: trim, concat, split, normalize, default, fallback, enum mapping, lookup.",
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH],
+    responses={200: OpenApiResponse(description="Transform catalog."), 401: API_ERROR_401, 404: API_ERROR_404},
+)
+
+lookup_table_list_create_schema = {
+    "get": extend_schema(
+        tags=[IMPORT_TEMPLATES_TAG],
+        operation_id="lookup_table_list",
+        summary="List lookup tables",
+        parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH],
+        responses={200: OpenApiResponse(response=LookupTableSerializer(many=True)), 401: API_ERROR_401, 404: API_ERROR_404},
+    ),
+    "post": extend_schema(
+        tags=[IMPORT_TEMPLATES_TAG],
+        operation_id="lookup_table_create",
+        summary="Create lookup table",
+        parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH],
+        request=LookupTableWriteSerializer,
+        responses={
+            201: OpenApiResponse(response=LookupTableSerializer),
+            400: API_ERROR_400,
+            **_AUTH_ERRORS,
+        },
+    ),
+}
+
+lookup_table_detail_schema = {
+    "get": extend_schema(
+        tags=[IMPORT_TEMPLATES_TAG],
+        operation_id="lookup_table_detail",
+        summary="Get lookup table",
+        parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH],
+        responses={200: OpenApiResponse(response=LookupTableSerializer), 401: API_ERROR_401, 404: API_ERROR_404},
+    ),
+    "patch": extend_schema(
+        tags=[IMPORT_TEMPLATES_TAG],
+        operation_id="lookup_table_update",
+        summary="Update lookup table",
+        description="Replaces entries when the entries field is sent.",
+        parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH],
+        request=LookupTableUpdateSerializer,
+        responses={200: OpenApiResponse(response=LookupTableSerializer), 400: API_ERROR_400, **_AUTH_ERRORS},
+    ),
+}
+
+lookup_table_deactivate_schema = extend_schema(
+    tags=[IMPORT_TEMPLATES_TAG],
+    operation_id="lookup_table_deactivate",
+    summary="Deactivate lookup table",
+    parameters=[TRACE_ID_HEADER, WORKSPACE_ID_PATH, TEMPLATE_ID_PATH],
+    request=None,
+    responses={200: OpenApiResponse(response=LookupTableSerializer), **_AUTH_ERRORS},
 )
 
 field_hints_schema = extend_schema(

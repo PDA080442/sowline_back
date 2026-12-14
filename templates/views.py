@@ -6,7 +6,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from templates.openapi import (
+    lookup_table_deactivate_schema,
+    lookup_table_detail_schema,
+    lookup_table_list_create_schema,
     template_copy_schema,
+    transform_catalog_schema,
     template_deactivate_schema,
     template_detail_schema,
     template_list_create_schema,
@@ -22,6 +26,9 @@ from templates.openapi import (
 )
 from templates.serializers import (
     ConnectionFieldHintsSerializer,
+    LookupTableSerializer,
+    LookupTableUpdateSerializer,
+    LookupTableWriteSerializer,
     ImportTemplateCopySerializer,
     RulesReplaceSerializer,
     TemplateValidationSerializer,
@@ -33,8 +40,10 @@ from templates.serializers import (
     TemplateVersionSummarySerializer,
     TemplateVersionUpdateSerializer,
 )
+from templates.services import lookups as lookup_service
 from templates.services import mapping as mapping_service
 from templates.services.hints import issue_type_field_hints
+from templates.services.transforms import catalog as transform_catalog
 from templates.services import templates as template_service
 from templates.services.validation import validate_template_version
 
@@ -272,3 +281,72 @@ class TemplateVersionValidateView(APIView):
         version = template_service.get_version(template=template, version_id=version_id, user=request.user)
         report = validate_template_version(version=version)
         return Response(TemplateValidationSerializer(report).data)
+
+
+@extend_schema_view(get=transform_catalog_schema)
+class TransformCatalogView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id):
+        from templates.services.access import require_member
+
+        require_member(workspace_id=workspace_id, user=request.user)
+        return Response({"transforms": transform_catalog()})
+
+
+@extend_schema_view(
+    get=lookup_table_list_create_schema["get"],
+    post=lookup_table_list_create_schema["post"],
+)
+class LookupTableListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id):
+        tables = lookup_service.list_lookup_tables(workspace_id=workspace_id, user=request.user)
+        return Response(LookupTableSerializer(tables, many=True).data)
+
+    def post(self, request, workspace_id):
+        serializer = LookupTableWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        table = lookup_service.create_lookup_table(
+            workspace_id=workspace_id,
+            user=request.user,
+            name=data["name"],
+            description=data.get("description") or "",
+            entries=data.get("entries") or [],
+        )
+        return Response(LookupTableSerializer(table).data, status=status.HTTP_201_CREATED)
+
+
+@extend_schema_view(get=lookup_table_detail_schema["get"], patch=lookup_table_detail_schema["patch"])
+class LookupTableDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id, pk):
+        table = lookup_service.get_lookup_table(workspace_id=workspace_id, table_id=pk, user=request.user)
+        return Response(LookupTableSerializer(table).data)
+
+    def patch(self, request, workspace_id, pk):
+        table = lookup_service.get_lookup_table(workspace_id=workspace_id, table_id=pk, user=request.user)
+        serializer = LookupTableUpdateSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        table = lookup_service.update_lookup_table(
+            table=table,
+            user=request.user,
+            name=data.get("name"),
+            description=data.get("description") if "description" in data else None,
+            entries=data.get("entries") if "entries" in data else None,
+        )
+        return Response(LookupTableSerializer(table).data)
+
+
+@extend_schema_view(post=lookup_table_deactivate_schema)
+class LookupTableDeactivateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, workspace_id, pk):
+        table = lookup_service.get_lookup_table(workspace_id=workspace_id, table_id=pk, user=request.user)
+        table = lookup_service.deactivate_lookup_table(table=table, user=request.user)
+        return Response(LookupTableSerializer(table).data)
