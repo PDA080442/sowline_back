@@ -38,6 +38,23 @@ from imports.services import dry_run as dry_run_service
 from imports.services import publish as publish_service
 
 
+class ImportHistoryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id):
+        from imports.services.history import import_history
+
+        rows = import_history(
+            workspace_id=workspace_id,
+            user=request.user,
+            kind=request.query_params.get("kind") or "",
+            status=request.query_params.get("status") or "",
+            template_id=request.query_params.get("template_id") or None,
+            actor_id=request.query_params.get("actor_id") or None,
+        )
+        return Response(rows)
+
+
 class PublishWindowListCreateView(APIView):
     permission_classes = [IsAuthenticated]
 

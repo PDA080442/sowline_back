@@ -2,6 +2,7 @@
 from django.urls import path
 
 from imports.views import (
+    ImportHistoryView,
     ImportJobCancelView,
     PublishWindowListCreateView,
     ImportJobDetailView,
@@ -18,6 +19,11 @@ from imports.views import (
 )
 
 urlpatterns = [
+    path(
+        "workspaces/<uuid:workspace_id>/import-history/",
+        ImportHistoryView.as_view(),
+        name="import-history",
+    ),
     path(
         "workspaces/<uuid:workspace_id>/publish-windows/",
         PublishWindowListCreateView.as_view(),
