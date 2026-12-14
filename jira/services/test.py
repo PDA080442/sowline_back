@@ -12,6 +12,23 @@ from jira.services.jira_client import JiraAuthError, JiraClientError, verify_cre
 logger = get_logger("jira.test")
 
 
+def _notify_connection_failed(*, connection: JiraConnection, user: User, http_status) -> None:
+    from notifications.services import notify
+
+    notify(
+        user=user,
+        workspace=connection.workspace,
+        kind="jira_connection.failed",
+        title=f"Jira connection {connection.name} failed",
+        body=f"Jira connection {connection.name} could not be reached.",
+        payload={
+            "connection_id": str(connection.id),
+            "status": "failed",
+            "http_status": http_status,
+        },
+    )
+
+
 def run_connection_test(*, connection: JiraConnection, user: User) -> dict:
     _require_admin(user=user, workspace=connection.workspace, action="test")
 
@@ -66,6 +83,7 @@ def run_connection_test(*, connection: JiraConnection, user: User) -> dict:
                 "http_status": exc.status_code,
             },
         )
+        _notify_connection_failed(connection=connection, user=user, http_status=exc.status_code)
         logger.warning(
             "jira_connection_test_failed",
             connection_id=str(connection.id),
@@ -98,6 +116,7 @@ def run_connection_test(*, connection: JiraConnection, user: User) -> dict:
                 "http_status": http_status,
             },
         )
+        _notify_connection_failed(connection=connection, user=user, http_status=http_status)
         logger.warning(
             "jira_connection_test_failed",
             connection_id=str(connection.id),
