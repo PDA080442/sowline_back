@@ -10,14 +10,17 @@ logger = get_logger("imports.tasks")
 def run_import_job(self, job_id: str) -> None:
     from imports.models import ImportJob, ImportJobKind
     from imports.services.dry_run import execute_dry_run, mark_job_failed
+    from imports.services.publish import execute_publish
 
     logger.info("import_job_task_started", job_id=job_id, task_id=self.request.id)
     try:
         job = ImportJob.objects.get(pk=job_id)
         if job.kind == ImportJobKind.DRY_RUN:
             execute_dry_run(job_id)
+        elif job.kind == ImportJobKind.PUBLISH:
+            execute_publish(job_id)
         else:
-            mark_job_failed(job_id, "Publish is not available yet.")
+            mark_job_failed(job_id, "Unknown import job kind.")
     except Exception as exc:
         logger.exception("import_job_task_failed", job_id=job_id)
         mark_job_failed(job_id, str(exc))

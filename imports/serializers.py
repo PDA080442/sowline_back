@@ -34,6 +34,7 @@ class ImportJobSerializer(serializers.Serializer):
     started_at = serializers.DateTimeField(allow_null=True)
     finished_at = serializers.DateTimeField(allow_null=True)
     created_at = serializers.DateTimeField()
+    source_job_id = serializers.UUIDField(allow_null=True)
 
     def to_representation(self, instance: ImportJob):
         return {
@@ -54,6 +55,7 @@ class ImportJobSerializer(serializers.Serializer):
             "started_at": instance.started_at,
             "finished_at": instance.finished_at,
             "created_at": instance.created_at,
+            "source_job_id": str(instance.source_job_id) if instance.source_job_id else None,
         }
 
 
@@ -122,6 +124,11 @@ class PublishPlanItemSerializer(serializers.Serializer):
     fields = serializers.JSONField()
     sheet_name = serializers.CharField()
     row_index = serializers.IntegerField()
+    jira_issue_key = serializers.CharField(allow_blank=True)
+    jira_issue_id = serializers.CharField(allow_blank=True)
+    idempotency_key = serializers.CharField(allow_blank=True)
+    attempt_count = serializers.IntegerField()
+    last_error = serializers.CharField(allow_blank=True)
 
     def to_representation(self, instance: PublishPlanItem):
         return {
@@ -139,4 +146,9 @@ class PublishPlanItemSerializer(serializers.Serializer):
             "fields": instance.fields or {},
             "sheet_name": instance.row.sheet_name,
             "row_index": instance.row.row_index,
+            "jira_issue_key": instance.jira_issue_key,
+            "jira_issue_id": instance.jira_issue_id,
+            "idempotency_key": instance.idempotency_key,
+            "attempt_count": instance.attempt_count,
+            "last_error": instance.last_error,
         }

@@ -1,0 +1,258 @@
+"""Publish a dry-run plan to Jira with local idempotency and retry."""
+import hashlib
+import time
+
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import status
+
+from accounts.models import User
+from audit.services.log_action import log_action
+from core.exceptions import ApiError
+from core.logging import get_logger
+from imports.models import (
+    ImportJob,
+    ImportJobKind,
+    ImportJobStage,
+    ImportJobStatus,
+    ImportValidationError,
+    IssueBinding,
+    PlanItemStatus,
+    PublishPlanItem,
+)
+from imports.services.access import require_editor, require_member
+from imports.services.dry_run import get_job
+from jira.services.crypto import decrypt_secret
+from jira.services.jira_client import JiraAuthError, JiraClientError
+from publishing.services.jira_writer import build_create_payload, post_issue
+
+logger = get_logger("imports.publish")
+
+MAX_ATTEMPTS = 3
+
+
+def _sleep(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+def idempotency_key_for(*, connection_id, project_key: str, version_id, local_key: str) -> str:
+    raw = f"{connection_id}:{project_key}:{version_id}:{local_key}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _retryable(exc: Exception) -> bool:
+    if isinstance(exc, JiraClientError):
+        return exc.status_code == 429 or exc.status_code >= 500
+    return False
+
+
+def create_with_retry(*, base_url, email, api_token, payload) -> tuple[dict, int]:
+    delay = 0.25
+    last_error = None
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            created = post_issue(
+                base_url=base_url,
+                email=email,
+                api_token=api_token,
+                payload=payload,
+            )
+            return created, attempt
+        except JiraAuthError:
+            raise
+        except JiraClientError as exc:
+            last_error = exc
+            if not _retryable(exc) or attempt == MAX_ATTEMPTS:
+                raise
+            _sleep(delay)
+            delay *= 2
+    raise last_error  # pragma: no cover
+
+
+def start_publish(*, workspace_id, user: User, dry_run_job_id) -> ImportJob:
+    dry_run = get_job(workspace_id=workspace_id, job_id=dry_run_job_id, user=user)
+    require_editor(user=user, workspace=dry_run.workspace, action="start_publish")
+    if dry_run.kind != ImportJobKind.DRY_RUN or dry_run.status != ImportJobStatus.SUCCEEDED:
+        raise ApiError(
+            detail="Publish requires a succeeded dry-run job.",
+            code="VALIDATION_ERROR",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    blocking = ImportValidationError.objects.filter(job=dry_run, severity="error").count()
+    job = ImportJob.objects.create(
+        workspace=dry_run.workspace,
+        template=dry_run.template,
+        template_version=dry_run.template_version,
+        snapshot=dry_run.snapshot,
+        kind=ImportJobKind.PUBLISH,
+        status=ImportJobStatus.QUEUED,
+        stage=ImportJobStage.QUEUED,
+        trigger=dry_run.trigger,
+        triggered_by=user,
+        source_job=dry_run,
+        summary={"blocked_rows": blocking},
+    )
+    _copy_plan(dry_run, job)
+    log_action(
+        action="import_job.publish.requested",
+        entity_type="import_job",
+        entity_id=str(job.id),
+        actor=user,
+        payload={"dry_run_job_id": str(dry_run.id)},
+    )
+    from imports.tasks import run_import_job
+
+    async_result = run_import_job.delay(str(job.id))
+    job.celery_task_id = getattr(async_result, "id", "") or ""
+    job.save(update_fields=["celery_task_id", "updated_at"])
+    job.refresh_from_db()
+    return job
+
+
+def _copy_plan(dry_run: ImportJob, job: ImportJob) -> None:
+    error_row_ids = set(
+        ImportValidationError.objects.filter(job=dry_run, severity="error").values_list("row_id", flat=True),
+    )
+    connection = dry_run.template.jira_connection
+    project_key = connection.project_key
+    id_map = {}
+    for item in dry_run.plan_items.select_related("row").order_by("sort_order"):
+        blocked = item.row_id in error_row_ids
+        key = idempotency_key_for(
+            connection_id=connection.id,
+            project_key=project_key,
+            version_id=dry_run.template_version_id,
+            local_key=item.local_key,
+        )
+        clone = PublishPlanItem.objects.create(
+            job=job,
+            row=item.row,
+            action=item.action,
+            status=PlanItemStatus.SKIPPED if blocked else PlanItemStatus.PLANNED,
+            sort_order=item.sort_order,
+            depth=item.depth,
+            local_key=item.local_key,
+            parent_key=item.parent_key,
+            issue_type_id=item.issue_type_id,
+            issue_type_name=item.issue_type_name,
+            fields=item.fields,
+            idempotency_key=key,
+            last_error="Row has validation errors." if blocked else "",
+        )
+        id_map[item.id] = clone
+    for item in dry_run.plan_items.exclude(parent_item=None):
+        clone = id_map[item.id]
+        parent = id_map.get(item.parent_item_id)
+        if parent:
+            clone.parent_item = parent
+            clone.save(update_fields=["parent_item"])
+
+
+def execute_publish(job_id: str) -> None:
+    job = ImportJob.objects.select_related(
+        "template__jira_connection",
+        "template_version",
+        "snapshot",
+    ).get(pk=job_id)
+    if job.status in {ImportJobStatus.CANCELLED, ImportJobStatus.SUCCEEDED}:
+        return
+    connection = job.template.jira_connection
+    token = decrypt_secret(connection.api_token_encrypted)
+    project_key = connection.project_key
+    items = list(job.plan_items.order_by("sort_order"))
+    job.status = ImportJobStatus.RUNNING
+    job.stage = ImportJobStage.PUBLISH
+    job.started_at = timezone.now()
+    job.progress_total = len(items)
+    job.progress_current = 0
+    job.save(update_fields=["status", "stage", "started_at", "progress_total", "progress_current", "updated_at"])
+
+    created = 0
+    failed = 0
+    skipped = 0
+    reused = 0
+    for index, item in enumerate(items, start=1):
+        job.refresh_from_db(fields=["status"])
+        if job.status == ImportJobStatus.CANCELLED:
+            return
+        if item.status == PlanItemStatus.SKIPPED:
+            skipped += 1
+            job.progress_current = index
+            job.save(update_fields=["progress_current", "updated_at"])
+            continue
+        binding = IssueBinding.objects.filter(
+            connection=connection,
+            idempotency_key=item.idempotency_key,
+        ).first()
+        if binding:
+            item.jira_issue_key = binding.jira_issue_key
+            item.jira_issue_id = binding.jira_issue_id
+            item.status = PlanItemStatus.CREATED
+            item.attempt_count = 0
+            item.save(update_fields=["jira_issue_key", "jira_issue_id", "status", "attempt_count"])
+            reused += 1
+            created += 1
+        else:
+            payload = build_create_payload(
+                project_key=project_key,
+                issue_type_id=item.issue_type_id,
+                fields=item.fields or {},
+            )
+            try:
+                result, attempts = create_with_retry(
+                    base_url=connection.base_url,
+                    email=connection.email,
+                    api_token=token,
+                    payload=payload,
+                )
+            except (JiraClientError, JiraAuthError) as exc:
+                item.status = PlanItemStatus.FAILED
+                item.attempt_count = MAX_ATTEMPTS if _retryable(exc) else 1
+                item.last_error = str(exc)[:2000]
+                item.save(update_fields=["status", "attempt_count", "last_error"])
+                failed += 1
+            else:
+                with transaction.atomic():
+                    IssueBinding.objects.create(
+                        workspace=job.workspace,
+                        connection=connection,
+                        idempotency_key=item.idempotency_key,
+                        jira_issue_key=result["key"],
+                        jira_issue_id=result["id"],
+                    )
+                    item.jira_issue_key = result["key"]
+                    item.jira_issue_id = result["id"]
+                    item.status = PlanItemStatus.CREATED
+                    item.attempt_count = attempts
+                    item.last_error = ""
+                    item.save(
+                        update_fields=[
+                            "jira_issue_key",
+                            "jira_issue_id",
+                            "status",
+                            "attempt_count",
+                            "last_error",
+                        ],
+                    )
+                created += 1
+        job.progress_current = index
+        job.save(update_fields=["progress_current", "updated_at"])
+
+    if failed and created:
+        final = ImportJobStatus.PARTIAL
+    elif failed and not created:
+        final = ImportJobStatus.FAILED
+    else:
+        final = ImportJobStatus.SUCCEEDED
+    job.status = final
+    job.stage = ImportJobStage.DONE
+    job.finished_at = timezone.now()
+    job.summary = {
+        "created": created,
+        "failed": failed,
+        "skipped": skipped,
+        "reused": reused,
+        "requests_planned": len(items) - skipped,
+    }
+    job.save(update_fields=["status", "stage", "finished_at", "summary", "updated_at"])
+    logger.info("publish_finished", job_id=str(job.id), status=final, **job.summary)

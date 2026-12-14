@@ -107,6 +107,13 @@ class ImportJob(models.Model):
         related_name="import_jobs",
     )
     celery_task_id = models.CharField(max_length=64, blank=True, default="")
+    source_job = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="follow_up_jobs",
+    )
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -192,6 +199,11 @@ class PublishPlanItem(models.Model):
     issue_type_id = models.CharField(max_length=64, blank=True, default="")
     issue_type_name = models.CharField(max_length=255, blank=True, default="")
     fields = models.JSONField(default=dict, blank=True)
+    idempotency_key = models.CharField(max_length=64, blank=True, default="")
+    jira_issue_key = models.CharField(max_length=64, blank=True, default="")
+    jira_issue_id = models.CharField(max_length=64, blank=True, default="")
+    attempt_count = models.PositiveIntegerField(default=0)
+    last_error = models.CharField(max_length=MAX_ERROR_MESSAGE_LENGTH, blank=True, default="")
 
     class Meta:
         ordering = ["sort_order"]
@@ -202,3 +214,34 @@ class PublishPlanItem(models.Model):
 
     def __str__(self) -> str:
         return f"{self.action} {self.local_key or self.id}"
+
+
+class IssueBinding(models.Model):
+    """Local idempotency record: one Jira issue per key inside a connection."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(
+        "tenants.Workspace",
+        on_delete=models.CASCADE,
+        related_name="issue_bindings",
+    )
+    connection = models.ForeignKey(
+        "jira.JiraConnection",
+        on_delete=models.CASCADE,
+        related_name="issue_bindings",
+    )
+    idempotency_key = models.CharField(max_length=64)
+    jira_issue_key = models.CharField(max_length=64)
+    jira_issue_id = models.CharField(max_length=64, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["connection", "idempotency_key"],
+                name="unique_issue_binding_per_connection",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.idempotency_key} -> {self.jira_issue_key}"

@@ -11,6 +11,7 @@ from imports.openapi import (
     import_job_errors_schema,
     import_job_list_create_schema,
     import_job_plan_schema,
+    import_job_publish_schema,
     import_job_rows_schema,
 )
 from imports.serializers import (
@@ -21,6 +22,7 @@ from imports.serializers import (
     PublishPlanItemSerializer,
 )
 from imports.services import dry_run as dry_run_service
+from imports.services import publish as publish_service
 
 
 @extend_schema_view(get=import_job_list_create_schema["get"], post=import_job_list_create_schema["post"])
@@ -86,3 +88,16 @@ class ImportJobErrorsView(APIView):
         job = dry_run_service.get_job(workspace_id=workspace_id, job_id=pk, user=request.user)
         errors = ImportValidationError.objects.filter(job=job).select_related("row")
         return Response(ImportValidationErrorSerializer(errors, many=True).data)
+
+
+@extend_schema_view(post=import_job_publish_schema)
+class ImportJobPublishView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, workspace_id, pk):
+        job = publish_service.start_publish(
+            workspace_id=workspace_id,
+            user=request.user,
+            dry_run_job_id=pk,
+        )
+        return Response(ImportJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
