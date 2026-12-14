@@ -1,3 +1,88 @@
-from django.shortcuts import render
+"""DRF views for dry-run import jobs."""
+from drf_spectacular.utils import extend_schema_view
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
-# Create your views here.
+from imports.models import ImportValidationError, PublishPlanItem
+from imports.openapi import (
+    import_job_detail_schema,
+    import_job_errors_schema,
+    import_job_list_create_schema,
+    import_job_plan_schema,
+    import_job_rows_schema,
+)
+from imports.serializers import (
+    ImportJobCreateSerializer,
+    ImportJobSerializer,
+    ImportRowSerializer,
+    ImportValidationErrorSerializer,
+    PublishPlanItemSerializer,
+)
+from imports.services import dry_run as dry_run_service
+
+
+@extend_schema_view(get=import_job_list_create_schema["get"], post=import_job_list_create_schema["post"])
+class ImportJobListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id):
+        jobs = dry_run_service.list_jobs(
+            workspace_id=workspace_id,
+            user=request.user,
+            template_id=request.query_params.get("template_id") or None,
+        )
+        return Response(ImportJobSerializer(jobs, many=True).data)
+
+    def post(self, request, workspace_id):
+        serializer = ImportJobCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        job = dry_run_service.start_dry_run(
+            workspace_id=workspace_id,
+            user=request.user,
+            template_id=data["template_id"],
+            version_id=data.get("version_id"),
+            snapshot_id=data.get("snapshot_id"),
+        )
+        return Response(ImportJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
+
+
+@extend_schema_view(get=import_job_detail_schema)
+class ImportJobDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id, pk):
+        job = dry_run_service.get_job(workspace_id=workspace_id, job_id=pk, user=request.user)
+        return Response(ImportJobSerializer(job).data)
+
+
+@extend_schema_view(get=import_job_rows_schema)
+class ImportJobRowsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id, pk):
+        job = dry_run_service.get_job(workspace_id=workspace_id, job_id=pk, user=request.user)
+        rows = job.rows.all().order_by("row_index")
+        return Response(ImportRowSerializer(rows, many=True).data)
+
+
+@extend_schema_view(get=import_job_plan_schema)
+class ImportJobPlanView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id, pk):
+        job = dry_run_service.get_job(workspace_id=workspace_id, job_id=pk, user=request.user)
+        items = PublishPlanItem.objects.filter(job=job).select_related("row", "parent_item").order_by("sort_order")
+        return Response(PublishPlanItemSerializer(items, many=True).data)
+
+
+@extend_schema_view(get=import_job_errors_schema)
+class ImportJobErrorsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, workspace_id, pk):
+        job = dry_run_service.get_job(workspace_id=workspace_id, job_id=pk, user=request.user)
+        errors = ImportValidationError.objects.filter(job=job).select_related("row")
+        return Response(ImportValidationErrorSerializer(errors, many=True).data)
